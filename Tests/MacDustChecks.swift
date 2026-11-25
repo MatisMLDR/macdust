@@ -1,0 +1,691 @@
+import Foundation
+
+// Standalone checks (no XCTest), compiled with the app's model, engine and scanners by Tests/run.sh.
+
+nonisolated(unsafe) var failures = 0
+nonisolated(unsafe) var passed = 0
+
+func check(_ condition: Bool, _ label: String, file: String = #file, line: Int = #line) {
+    if condition { passed += 1 } else {
+        failures += 1
+        print("FAIL \(label) (line \(line))")
+    }
+}
+
+func fixture(_ name: String) -> Data {
+    let dir = (#filePath as NSString).deletingLastPathComponent + "/Fixtures/"
+    return FileManager.default.contents(atPath: dir + name) ?? Data()
+}
+
+func makeTempDir() -> String {
+    let base = NSTemporaryDirectory() + "macdust-checks-\(UUID().uuidString)"
+    try! FileManager.default.createDirectory(atPath: base, withIntermediateDirectories: true)
+    // /var is a link to /private/var: work on the real path, as the cleaner requires.
+    let real = realpath(base, nil)!
+    defer { free(real) }
+    return String(cString: real)
+}
+
+func write(_ path: String, bytes: Int = 10) {
+    try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    FileManager.default.createFile(atPath: path, contents: Data(repeating: 7, count: bytes))
+}
+
+func mkdir(_ path: String) { try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
+
+@main
+struct MacDustChecks {
+    static func main() async {
+        // Cleanups run by these checks are logged in a temporary file, not in the user's history.
+        let log = makeTempDir() + "/MacDust.log"
+        setenv("MACDUST_LOG", log, 1)
+        check(ActivityLog.path == log, "checks log to a temporary file")
+        pathGuard()
+        artifactRules()
+        parsers()
+        simctl()
+        diskUsage()
+        await projectWalk()
+        cleanerRefusals()
+        await measure()
+        huggingFaceBlobs()
+        bubbles()
+        shellProfile()
+        androidParsers()
+        await androidFakeHome()
+        toolHomes()
+        await cacheSweep()
+        phaseBRules()
+        phaseBParsers()
+        await toolchainsFakeHome()
+        appLanguage()
+        await nestedArtifact()
+        await xcodeChecks()
+        dockerDetails()
+        await liveCleanup()
+        try? FileManager.default.removeItem(atPath: (log as NSString).deletingLastPathComponent)
+        print(failures == 0 ? "OK: \(passed) checks" : "\(failures) failure(s), \(passed) passed")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    static func appLanguage() {
+        check(AppLanguage(stored: nil) == .system, "no app-domain languages: follow macOS")
+        check(AppLanguage(stored: ["fr-FR"]) == .fr, "French with a region")
+        check(AppLanguage(stored: ["en"]) == .en, "English")
+        check(AppLanguage(stored: ["de"]) == .system, "an unsupported language follows macOS")
+        check(AppLanguage.system.stored == nil && AppLanguage.fr.stored == ["fr"], "stored values")
+    }
+
+    static func pathGuard() {
+        let home = "/Users/t"
+        let dev = ["/Users/t/Developer"]
+        func allowed(_ path: String, _ roots: [String]) -> Bool { PathGuard.check(path, roots: roots, home: home) == .allowed }
+        check(allowed("/Users/t/Developer/app/node_modules", dev), "artifact inside a root")
+        check(!allowed("/Users/t/Developer", dev), "the root itself")
+        check(!allowed("/Users/t", dev), "home")
+        check(!allowed("/", dev), "slash")
+        check(!allowed("/Users/t/Developer/app/.git/objects", dev), "inside .git")
+        check(!allowed("/Users/t/Developer/../Documents/x", dev), "dot-dot")
+        check(!allowed("/Users/t/Developer/app/", dev), "trailing slash")
+        check(!allowed("Developer/app/node_modules", dev), "relative")
+        check(!allowed("/Users/t/Developer//node_modules", dev), "empty component")
+        check(!allowed("/Users/t/Documents/x", ["/Users/t/Documents"]), "Documents is never a root")
+        check(!allowed("/Users/t/x", ["/Users/t"]), "home is never a root")
+        check(!allowed("/Users/t/Developer2/x", dev), "prefix without slash")
+        let project = ["/Users/t/.claude/projects/p"]
+        check(allowed("/Users/t/.claude/projects/p/s.jsonl", project), "a transcript")
+        check(!allowed("/Users/t/.claude/projects/p/memory", project), "Claude memory folder")
+        check(!allowed("/Users/t/.claude/projects/p/memory/a.md", project), "Claude memory file")
+        check(allowed("/Applications/Xcode-26.app", ["/Applications"]), "an old Xcode")
+        check(!allowed("/Applications", ["/Applications"]), "/Applications itself")
+        check(!allowed("/System/Library/x", ["/System"]), "/System")
+        check(!allowed("/Users/t/Library/Caches", ["/Users/t/Library"]), "Library/Caches itself")
+        check(allowed("/Users/t/Library/Caches/Homebrew", ["/Users/t/Library/Caches"]), "a cache inside Caches")
+        check(!allowed("/Users/t/Library/Preferences/x.plist", ["/Users/t/Library"]), "preferences")
+        check(!allowed("/Users/t/.ssh/id_ed25519", ["/Users/t/.ssh"]), "ssh keys")
+        let other = ["/Users/t/.claude-work/projects/-Users-t-app"]
+        check(allowed("/Users/t/.claude-work/projects/-Users-t-app/s.jsonl", other), "a transcript of another config")
+        check(allowed("/Users/t/.claude-work/projects/-Users-t-app/abc/tool.txt", other), "a session folder of another config")
+        check(!allowed("/Users/t/.claude-work/projects/-Users-t-app/memory", other), "memory of another config")
+        check(!allowed("/Users/t/.claude-work/projects/-Users-t-app/memory/a.md", other), "memory file of another config")
+        check(!allowed("/Users/t/.claude-work/projects/-Users-t-app", ["/Users/t/.claude-work/projects"]),
+              "a whole Claude project folder")
+        check(allowed("/Users/t/Developer/projects/app/node_modules", dev), "a folder named projects in a project path")
+    }
+
+    static func artifactRules() {
+        func match(_ name: String, _ siblings: [String], inner: [String] = []) -> ArtifactRules.Match? {
+            ArtifactRules.match(name: name, siblings: siblings + [name], inner: { inner })
+        }
+        check(match("node_modules", ["package.json"])?.safety == .review, "node_modules beside package.json")
+        check(match("node_modules", ["README.md"]) == nil, "node_modules without package.json")
+        check(match("build", ["project.yml"])?.safety == .safe, "Xcode build")
+        check(match("build", ["App.xcodeproj"])?.safety == .safe, "build beside an .xcodeproj")
+        check(match("build", ["package.json", "project.yml"])?.safety == .caution, "most careful marker wins")
+        check(match("build", ["notes.txt"]) == nil, "a plain build folder")
+        check(match("dist", ["package.json"])?.safety == .caution, "dist is cautious")
+        check(match(".venv", [], inner: ["pyvenv.cfg", "bin"])?.markerIsInner == true, "virtual environment")
+        check(match(".venv", [], inner: ["bin"]) == nil, ".venv without pyvenv.cfg")
+        check(match("Photos", ["package.json"]) == nil, "unknown folder name")
+        check(ArtifactRules.matches("*.xcodeproj", "App.xcodeproj"), "glob match")
+        check(!ArtifactRules.matches("*.xcodeproj", ".xcodeproj"), "glob needs a name")
+    }
+
+    static func parsers() {
+        check(Bytes.parse("1.23GB") == 1_230_000_000, "docker GB")
+        check(Bytes.parse("512MB") == 512_000_000, "docker MB")
+        check(Bytes.parse("3.4kB") == 3400, "docker kB")
+        check(Bytes.parse("0B") == 0, "zero")
+        check(Bytes.parse("1.2GB (45%)") == 1_200_000_000, "reclaimable with share")
+        check(Bytes.parse("1.5GiB") == Int64(1.5 * 1024 * 1024 * 1024), "binary unit")
+        check(Bytes.parse("N/A") == nil, "not a size")
+        let brew = String(decoding: fixture("brew-cleanup.txt"), as: UTF8.self)
+        check(PackageCacheScanner.brewFreedBytes(brew) == Int64(6.2 * 1024 * 1024 * 1024), "brew cleanup -n total")
+        check(PackageCacheScanner.brewFreedBytes("Nothing to clean") == nil, "brew with nothing")
+        let autoremove = "==> Would autoremove 2 unneeded formulae:\nlibfoo\nlibbar\n"
+        check(PackageCacheScanner.brewAutoremoveFormulae(autoremove) == ["libfoo", "libbar"], "brew autoremove list")
+        check(PackageCacheScanner.brewAutoremoveFormulae("") == [], "brew autoremove empty")
+        let rows = DockerUsageRow.parse(String(decoding: fixture("docker-df.jsonl"), as: UTF8.self))
+        check(rows.count == 4, "docker df rows")
+        check(rows.first { $0.type == "Images" }?.reclaimable == 1_200_000_000, "docker images reclaimable")
+        check(rows.first { $0.type == "Build Cache" }?.reclaimable == 845_300_000, "docker build cache")
+        check(XcodeScanner.projectName(fromDerivedDataFolder: "Mixette-bkfwvlvhqyxgxzfmlbcuxbbzmcpy") == "Mixette",
+              "DerivedData folder name")
+        check(XcodeScanner.projectName(fromDerivedDataFolder: "ModuleCache.noindex") == "ModuleCache.noindex", "module cache")
+        check(AIToolsScanner.projectName(fromClaudeFolder: "-Users-t-Developer-App", home: "/Users/t") == "Developer-App",
+              "Claude project folder")
+        check(AIModelScanner.repoName(fromCacheFolder: "models--mlx-community--parakeet-tdt-0.6b-v3")?.name
+              == "mlx-community/parakeet-tdt-0.6b-v3", "Hugging Face repo")
+        check(AIModelScanner.repoName(fromCacheFolder: "blobs") == nil, "Hugging Face non-repo")
+        check(ToolLocator.compareVersions("v18.2.0", "v24.1.0"), "version order")
+        check(!ToolLocator.compareVersions("v24.10.0", "v24.9.1"), "numeric version order")
+        let stats = ContainerStat.parse(#"{"ID":"abc","Name":"db","MemUsage":"512MiB / 7.6GiB","CPUPerc":"1.2%"}"#)
+        check(stats.first?.memory == 512 * 1024 * 1024, "docker stats memory")
+        check(ResourceMonitor.processTitle(name: "2.1.331", path: "/Users/t/.local/share/claude/versions/2.1.331") == "claude 2.1.331",
+              "version-named process")
+        check(ResourceMonitor.processTitle(name: "node", path: "/opt/homebrew/bin/node") == "node", "plain process name")
+    }
+
+    static func simctl() {
+        let runtimes = SimRuntime.decodeList(fixture("simctl-runtimes.json"))
+        check(runtimes.count == 2, "runtimes decoded")
+        check(runtimes.contains { $0.deviceSuffix == "iPhone19-4" }, "device-specific runtime")
+        check(runtimes.contains { $0.build == "24B8117" && $0.deviceSuffix == nil }, "plain runtime")
+        check(runtimes.first?.platformName == "iOS", "platform name")
+        let list = try? JSONDecoder().decode(SimDeviceList.self, from: fixture("simctl-devices.json"))
+        let devices = list?.devices.values.flatMap { $0 } ?? []
+        check(devices.count == 3, "devices decoded")
+        check(devices.filter(\.isSimslim).map(\.name) == ["Mixette slim"], "simslim device")
+        check(devices.contains { $0.isAvailable == false }, "unavailable device")
+        check(devices.contains { $0.isBooted }, "booted device")
+        check(SimulatorScanner.runtimeLabel("com.apple.CoreSimulator.SimRuntime.iOS-27-2") == "iOS 27.2", "runtime label")
+        check(SimulatorScanner.runtimeLabel("com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4") == "iOS 27.2 (iPhone19-4)",
+              "device-specific runtime label")
+    }
+
+    static func diskUsage() {
+        let dir = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let tree = dir + "/tree"
+        write(tree + "/a.bin", bytes: 200_000)
+        try? FileManager.default.linkItem(atPath: tree + "/a.bin", toPath: tree + "/a-link.bin")
+        write(dir + "/outside.bin", bytes: 300_000)
+        try? FileManager.default.linkItem(atPath: dir + "/outside.bin", toPath: tree + "/shared.bin")
+        write(dir + "/big.bin", bytes: 1_000_000)
+        try? FileManager.default.createSymbolicLink(atPath: tree + "/link", withDestinationPath: dir + "/big.bin")
+        guard let usage = DiskUsage.measure(tree) else { return check(false, "measure the tree") }
+        check(usage.allocated >= 500_000 && usage.allocated < 600_000, "hard links counted once, links not followed")
+        check(usage.exclusive >= 200_000 && usage.exclusive < 300_000, "shared hard link left out of exclusive")
+        check(DiskUsage.measure(dir + "/missing") == nil, "missing path")
+    }
+
+    static func projectWalk() async {
+        let dir = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let root = dir + "/Developer"
+        write(root + "/web/package.json")
+        write(root + "/web/node_modules/left-pad/package.json")
+        mkdir(root + "/web/node_modules/left-pad/node_modules")
+        mkdir(root + "/web/.next")
+        mkdir(root + "/web/.git")
+        mkdir(root + "/stray/node_modules")
+        write(root + "/mac/project.yml")
+        mkdir(root + "/mac/build")
+        mkdir(dir + "/elsewhere/node_modules")
+        write(dir + "/elsewhere/package.json")
+        try? FileManager.default.createSymbolicLink(atPath: root + "/linked", withDestinationPath: dir + "/elsewhere")
+        let context = ScanContext(home: dir, projectRoots: [root])
+        let found = ProjectArtifactScanner().walk(root, context: context).map(\.path).sorted()
+        check(found == [root + "/mac/build", root + "/web/.next", root + "/web/node_modules"],
+              "walk finds artifacts, skips strays, links and nested node_modules: \(found)")
+        check(ProjectArtifactScanner.projectRoot(of: root + "/web", scanRoot: root) == root + "/web", "git project root")
+        var excluded = context
+        excluded.excludedPaths = [root + "/web"]
+        check(ProjectArtifactScanner().walk(root, context: excluded).map(\.path) == [root + "/mac/build"], "excluded folder")
+    }
+
+    static func cleanerRefusals() {
+        let dir = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let home = dir
+        let root = dir + "/Developer"
+        write(root + "/app/package.json")
+        write(root + "/app/node_modules/x.js")
+        mkdir(dir + "/target")
+        try? FileManager.default.createSymbolicLink(atPath: root + "/app/dist", withDestinationPath: dir + "/target")
+        func item(_ path: String, markers: [String] = [], fingerprint: FileID? = nil) -> Item {
+            Item(id: path, category: .projects, title: "x", detail: "", size: 1, safety: .review, action: .remove([path]),
+                 roots: [root], fingerprints: fingerprint.map { [path: $0] } ?? [:], markers: markers)
+        }
+        let modules = root + "/app/node_modules"
+        check(Cleaner.refusal(modules, of: item(modules, markers: [root + "/app/package.json"]), home: home) == nil,
+              "a valid artifact")
+        check(Cleaner.refusal(modules, of: item(modules, markers: [root + "/app/gone.json"]), home: home) != nil,
+              "marker gone")
+        check(Cleaner.refusal(root + "/app/dist", of: item(root + "/app/dist"), home: home) != nil, "symbolic link")
+        check(Cleaner.refusal(modules, of: item(modules, fingerprint: FileID(device: 0, inode: 1)), home: home) != nil,
+              "replaced since the scan")
+        check(Cleaner.refusal(dir + "/target", of: item(dir + "/target"), home: home) != nil, "outside the root")
+    }
+
+    static func measure() async {
+        let dir = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        write(dir + "/cache/a.bin", bytes: 2_000_000)
+        let base = Candidate(id: "c", category: .apps, title: "c", paths: [dir + "/cache", dir + "/missing"], safety: .safe)
+        let items = await Measure.items([base])
+        check(items.count == 1, "measured candidate")
+        check(items.first?.action == .remove([dir + "/cache"]), "missing paths dropped, safe deletes")
+        var caution = base
+        caution.safety = .caution
+        check(Measure.item(from: caution)?.action == .trash([dir + "/cache"]), "caution goes to the Trash")
+        var tiny = base
+        tiny.minSize = 10_000_000
+        check(Measure.item(from: tiny) == nil, "below the minimum size")
+        let gone = Candidate(id: "g", category: .apps, title: "g", paths: [dir + "/nothing"], safety: .safe)
+        check(Measure.item(from: gone) == nil, "nothing on disk")
+        check(items.first?.finderPaths == [dir + "/cache"], "Finder shows what is deleted")
+        var command = base
+        command.method = .commands([Command("tool", ["clean"])])
+        check(Measure.item(from: command)?.finderPaths == [dir + "/cache"], "Finder shows what a command cleans")
+    }
+
+    static func huggingFaceBlobs() {
+        let dir = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let hub = dir + "/hub"
+        let fm = FileManager.default
+        write(hub + "/blobs/aa/shared", bytes: 100)
+        write(hub + "/blobs/bb/own", bytes: 100)
+        write(hub + "/blobs/cc/orphan", bytes: 100)
+        for (repo, blobs) in [("models--a--one", ["aa/shared", "bb/own"]), ("models--b--two", ["aa/shared"])] {
+            mkdir(hub + "/\(repo)/blobs")
+            mkdir(hub + "/\(repo)/snapshots/rev")
+            for blob in blobs {
+                let name = (blob as NSString).lastPathComponent
+                try? fm.createSymbolicLink(atPath: hub + "/\(repo)/blobs/\(name)", withDestinationPath: "../../blobs/" + blob)
+                try? fm.createSymbolicLink(atPath: hub + "/\(repo)/snapshots/rev/\(name).bin", withDestinationPath: "../../blobs/" + name)
+            }
+        }
+        let one = AIModelScanner.sharedBlobs(linkedFrom: hub + "/models--a--one", hub: hub)
+        check(one == [hub + "/blobs/aa/shared", hub + "/blobs/bb/own"], "blobs of a repo through its blobs/ links: \(one)")
+        check(AIModelScanner.sharedBlobs(linkedFrom: hub + "/models--b--two", hub: hub) == [hub + "/blobs/aa/shared"],
+              "blobs of the second repo")
+        check(AIModelScanner.allSharedBlobs(hub: hub).count == 3, "every shared blob, two levels down")
+    }
+
+    static func shellProfile() {
+        let home = "/Users/t"
+        let zsh = """
+        export ANDROID_HOME=$HOME/Library/Android/sdk
+        # export ANDROID_HOME=/Users/t/commented
+        alias claude-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude'
+        claude-alt() { CLAUDE_CONFIG_DIR=~/claude-alt command claude "$@" }
+        export GRADLE_USER_HOME="${HOME}/gradle-home/"
+        export MY_ANDROID_HOME=/Users/t/wrong
+        export KONAN_DATA_DIR=$XDG_DATA_HOME/konan
+        """
+        check(ShellProfile.values(of: "ANDROID_HOME", in: zsh, home: home) == ["/Users/t/Library/Android/sdk"],
+              "export with $HOME, comment and longer name skipped")
+        check(ShellProfile.values(of: "CLAUDE_CONFIG_DIR", in: zsh, home: home) == ["/Users/t/.claude-work", "/Users/t/claude-alt"],
+              "inline assignments in an alias and a function")
+        check(ShellProfile.values(of: "GRADLE_USER_HOME", in: zsh, home: home) == ["/Users/t/gradle-home"], "${HOME} and trailing slash")
+        check(ShellProfile.values(of: "KONAN_DATA_DIR", in: zsh, home: home).isEmpty, "unknown variable skipped")
+        let fish = "set -gx CODEX_HOME ~/.codex-work\nset --export ANDROID_SDK_ROOT '/Users/t/sdk'"
+        check(ShellProfile.values(of: "CODEX_HOME", in: fish, home: home) == ["/Users/t/.codex-work"], "fish set -gx")
+        check(ShellProfile.values(of: "ANDROID_SDK_ROOT", in: fish, home: home) == ["/Users/t/sdk"], "fish quoted value")
+    }
+
+    static func androidParsers() {
+        let xml = #"<ns2:repository><localPackage path="ndk;26.1.10909125" obsolete="false"><display-name>NDK (Side by side) 26.1.10909125</display-name></localPackage>"#
+        let info = AndroidScanner.packageInfo(xml: xml)
+        check(info.path == "ndk;26.1.10909125" && info.displayName == "NDK (Side by side) 26.1.10909125", "package.xml")
+        check(AndroidScanner.packageInfo(xml: "").path == nil, "missing package.xml")
+        let other = #"<application><component name="PropertiesComponent"><property name="android.sdk.path" value="$USER_HOME$/Android/sdk" /></component></application>"#
+        check(AndroidScanner.sdkPath(otherXML: other, home: "/Users/t") == "/Users/t/Android/sdk", "Studio SDK path")
+        check(AndroidScanner.sdkPath(otherXML: "<application/>", home: "/Users/t") == nil, "no Studio SDK path")
+        check(AndroidScanner.gradleVersion(distFolder: "gradle-8.7-bin") == "8.7", "gradle dist bin")
+        check(AndroidScanner.gradleVersion(distFolder: "gradle-8.10.2-all") == "8.10.2", "gradle dist all")
+        check(AndroidScanner.gradleVersion(distFolder: "gradle-8.0-rc-1-bin") == "8.0-rc-1", "gradle release candidate")
+        check(AndroidScanner.gradleVersion(distFolder: "other") == nil, "not a gradle dist")
+        check(AndroidScanner.isVersionFolder("8.7") && !AndroidScanner.isVersionFolder("modules-2")
+              && !AndroidScanner.isVersionFolder("transforms-4"), "gradle version cache folders")
+        check(AndroidScanner.konanVersion("kotlin-native-prebuilt-macos-aarch64-2.0.21") == "2.0.21", "Kotlin/Native version")
+        check(AndroidScanner.konanVersion("dependencies") == nil, "not a Kotlin/Native build")
+        check(AndroidScanner.runningAVDName(arguments: ["qemu", "-netdelay", "none", "-avd", "Pixel_8"]) == "Pixel_8", "-avd")
+        check(AndroidScanner.runningAVDName(arguments: ["emulator", "@Pixel_9"]) == "Pixel_9", "@avd")
+        check(AndroidScanner.runningAVDName(arguments: ["emulator", "-list-avds"]) == nil, "no AVD")
+        check(IDEDataDirs.isIDEDataDir("AndroidStudio2024.2") && IDEDataDirs.isIDEDataDir("AndroidStudioPreview2025.1")
+              && IDEDataDirs.isIDEDataDir("PyCharmCE2024.3") && IDEDataDirs.isIDEDataDir("AndroidStudio4.2"), "IDE data folders")
+        check(!IDEDataDirs.isIDEDataDir("Chrome") && !IDEDataDirs.isIDEDataDir("Toolbox") && !IDEDataDirs.isIDEDataDir("2024.1"),
+              "not IDE data folders")
+        check(IDEDataDirs.version(of: "AndroidStudio2024.2") == "2024.2", "IDE data folder version")
+        check(IDEDataDirs.dataDirectoryName(productInfo: Data(#"{"name":"Android Studio","dataDirectoryName":"AndroidStudio2025.1"}"#.utf8))
+              == "AndroidStudio2025.1", "product-info.json")
+        check(AIToolsScanner.oldClaudeVersions(names: ["2.1.9", "2.1.10", "2.1.11", "2.1.12", "notes.txt"], current: "2.1.11",
+                                               running: ["2.1.9"]) == ["2.1.10"], "old Claude Code versions")
+        check(AIToolsScanner.oldClaudeVersions(names: ["2.1.12"], current: nil, running: []).isEmpty, "a single version stays")
+    }
+
+    static func androidFakeHome() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let sdk = home + "/Library/Android/sdk"
+        mkdir(sdk + "/platform-tools")
+        for version in ["25.2.9519653", "26.1.10909125"] {
+            write(sdk + "/ndk/\(version)/package.xml", bytes: 0)
+            try? #"<localPackage path="ndk;\#(version)"><display-name>NDK (Side by side) \#(version)</display-name>"#
+                .write(toFile: sdk + "/ndk/\(version)/package.xml", atomically: true, encoding: .utf8)
+            write(sdk + "/ndk/\(version)/toolchain.bin", bytes: 1_100_000)
+        }
+        write(sdk + "/build-tools/34.0.0/aapt", bytes: 1_100_000)
+        write(sdk + "/cmdline-tools/latest/bin/sdkmanager", bytes: 1_100_000)
+        write(sdk + "/cmdline-tools/9.0/bin/sdkmanager", bytes: 1_100_000)
+        write(sdk + "/.temp/partial.zip", bytes: 1_100_000)
+        let avd = home + "/.android/avd"
+        write(avd + "/Pixel_8.ini")
+        write(avd + "/Pixel_8.avd/userdata.img", bytes: 1_100_000)
+        write(avd + "/Pixel_8.avd/snapshots/default_boot/ram.img", bytes: 1_100_000)
+        let gradle = home + "/.gradle"
+        write(gradle + "/wrapper/dists/gradle-8.7-bin/abc/gradle.zip", bytes: 1_100_000)
+        write(gradle + "/wrapper/dists/gradle-8.10.2-bin/abc/gradle.zip", bytes: 1_100_000)
+        write(gradle + "/caches/8.7/kotlin-dsl/x.jar", bytes: 1_100_000)
+        write(gradle + "/caches/modules-2/files-2.1/x.jar", bytes: 1_100_000)
+        write(home + "/.konan/kotlin-native-prebuilt-macos-aarch64-1.9.24/bin/konanc", bytes: 1_100_000)
+        write(home + "/.konan/kotlin-native-prebuilt-macos-aarch64-2.0.21/bin/konanc", bytes: 1_100_000)
+        write(home + "/Library/Caches/Google/AndroidStudio1999.1/index.bin", bytes: 1_100_000)
+        let items = await AndroidScanner().scan(ScanContext(home: home)).items
+        func item(_ id: String) -> Item? { items.first { $0.id == id } }
+        let ndkOld = item("android.sdk:" + sdk + "/ndk/25.2.9519653")
+        check(ndkOld?.title == "NDK (Side by side) 25.2.9519653" && ndkOld?.badges == ["Old version"], "old NDK from package.xml")
+        check(item("android.sdk:" + sdk + "/ndk/26.1.10909125")?.badges == ["Most recent"], "newest NDK")
+        check(item("android.sdk:" + sdk + "/cmdline-tools/9.0") != nil
+              && item("android.sdk:" + sdk + "/cmdline-tools/latest") == nil, "old command-line tools, latest kept")
+        check(item("android.sdk:" + sdk + "/downloads") != nil, "unfinished SDK downloads")
+        check(item("android.avd:Pixel_8")?.blockedBy?.processNames.contains("qemu-system-aarch64") == true, "AVD blocked by the emulator")
+        let snapshots = item("android.snapshots:Pixel_8")
+        check(snapshots?.safety == .safe, "AVD snapshots")
+        check(item("android.gradle:8.7")?.badges == ["Old version"] && item("android.gradle:8.7")?.action
+              == .remove([gradle + "/caches/8.7", gradle + "/wrapper/dists/gradle-8.7-bin"]), "old Gradle version with its caches")
+        check(item("android.gradle:8.10.2")?.badges == ["Most recent"], "newest Gradle version")
+        check(item("android.cache:.gradle/caches")?.action == .remove([gradle + "/caches/modules-2"]), "shared Gradle caches")
+        check(items.contains { $0.title == "Kotlin/Native 1.9.24" && $0.badges == ["Old version"] }, "old Kotlin/Native")
+        check(items.contains { $0.id == "android.studio.caches:AndroidStudio1999.1" && $0.title.contains("1999.1") },
+              "caches of an Android Studio no longer installed")
+        if let snapshots {
+            let outcome = await Cleaner.clean(snapshots, home: home)
+            check(outcome.ok && !DiskUsage.exists(avd + "/Pixel_8.avd/snapshots") && DiskUsage.exists(avd + "/Pixel_8.avd/userdata.img"),
+                  "snapshots deleted, the AVD stays: \(outcome.message)")
+        }
+    }
+
+    static func toolHomes() {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        write(home + "/.claude/settings.json")
+        write(home + "/.claude-work/history.jsonl")
+        write(home + "/.claude-work/projects/-Users-t-app/s.jsonl")
+        write(home + "/.claude-work/projects/-Users-t-app/memory/MEMORY.md")
+        write(home + "/claude-alt/settings.json")
+        write(home + "/claude-alt/projects/-Users-t-web/s.jsonl")
+        write(home + "/.decoy/projects/-Users-t-x/s.jsonl")
+        write(home + "/.zshrc")
+        try? "alias ca='CLAUDE_CONFIG_DIR=$HOME/claude-alt claude'\n".write(toFile: home + "/.zshrc", atomically: true, encoding: .utf8)
+        write(home + "/.codex-team/sessions/2026/01/01/rollout.jsonl")
+        write(home + "/.codex-team/config.toml")
+        let claude = ToolHomes.claude(home: home)
+        check(claude == [home + "/.claude", home + "/claude-alt", home + "/.claude-work"],
+              "Claude configs: default, from .zshrc, by content; decoy left out: \(claude)")
+        mkdir(home + "/.claude-work/sessions")
+        write(home + "/.claude-work/config.toml")
+        check(ToolHomes.codex(home: home) == [home + "/.codex-team"], "Codex home found by content, Claude configs left out")
+        let memory = home + "/.claude-work/projects/-Users-t-app/memory"
+        let item = Item(id: "m", category: .aiTools, title: "m", detail: "", size: 1, safety: .caution, action: .trash([memory]),
+                        roots: [home + "/.claude-work/projects/-Users-t-app"])
+        check(Cleaner.refusal(memory, of: item, home: home) != nil, "memory of another Claude config refused")
+    }
+
+    static func cacheSweep() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let caches = home + "/Library/Caches"
+        mkdir(caches + "/Google/Chrome")
+        mkdir(caches + "/Google/AndroidStudio2024.2")
+        mkdir(caches + "/Google/Chrome Canary")
+        mkdir(caches + "/com.apple.Safari")
+        mkdir(caches + "/Homebrew")
+        mkdir(caches + "/SomeTool")
+        let scanner = AppCacheScanner()
+        let found = scanner.sweep(caches, owned: ["Homebrew"], claimed: [caches + "/Google/Chrome"], group: "g").map { $0.paths[0] }.sorted()
+        check(found == [caches + "/Google/Chrome Canary", caches + "/SomeTool"], "vendor folder opened, owned and Apple skipped: \(found)")
+        mkdir(home + "/.cache/cycles")
+        mkdir(home + "/.cache/uv")
+        let dot = scanner.sweep(home + "/.cache", owned: AppCacheScanner.ownedDotCache, claimed: [], group: "g").map { $0.paths[0] }
+        check(dot == [home + "/.cache/cycles"], "~/.cache sweep leaves uv to its category: \(dot)")
+    }
+
+    static func phaseBRules() {
+        func match(_ name: String, _ siblings: [String], parent: String = "", parentSiblings: [String] = []) -> ArtifactRules.Match? {
+            ArtifactRules.match(name: name, siblings: siblings + [name], inner: { [] }, parentName: parent,
+                                parentSiblings: { parentSiblings })
+        }
+        check(match("bundle", ["ruby"], parent: "vendor", parentSiblings: ["Gemfile", "vendor"])?.markerBesideParent == true,
+              "vendor/bundle beside a Gemfile")
+        check(match("bundle", [], parent: "vendor", parentSiblings: ["README.md"]) == nil, "vendor/bundle without a Gemfile")
+        check(match("bundle", [], parent: "assets", parentSiblings: ["Gemfile"]) == nil, "bundle outside vendor")
+        check(match("Build", [], parent: "Carthage", parentSiblings: ["Cartfile"])?.safety == .safe, "Carthage/Build")
+        check(match("cmake-build-debug", ["CMakeLists.txt"])?.rule.kind == "CLion", "cmake-build prefix")
+        check(match("cmake-build-", ["CMakeLists.txt"]) == nil, "prefix alone is not a folder name")
+        check(match("Library", ["ProjectSettings", "Assets"])?.safety == .review, "Unity Library")
+        check(match("Library", ["Assets"]) == nil, "Library without ProjectSettings")
+        check(match(".kotlin", ["build.gradle.kts"]) != nil, "Kotlin 2 project folder")
+        check(match("vendor", ["composer.json"])?.safety == .review, "Composer vendor")
+        check(match("vendor", ["go.mod"]) == nil, "Go vendor is never matched")
+        check(match(".wrangler", ["package.json"])?.safety == .caution, "wrangler local state is cautious")
+    }
+
+    static func phaseBParsers() {
+        check(ToolchainScanner.nvmDefault(versions: ["v18.20.0", "v20.11.0", "v20.9.0"], alias: "20") == "v20.11.0", "nvm alias 20")
+        check(ToolchainScanner.nvmDefault(versions: ["v18.20.0", "v20.11.0"], alias: "lts/*") == "v20.11.0", "nvm unknown alias")
+        check(ToolchainScanner.uvPythonVersion("cpython-3.12.4-macos-aarch64-none") == "3.12.4", "uv python version")
+        let rustup = "default_toolchain = \"stable\"\nprofile = \"default\"\n\n[overrides]\n\"/Users/t/app\" = \"nightly-2025-01-01-aarch64-apple-darwin\"\n"
+        check(ToolchainScanner.rustupKept(settings: rustup) == ["stable", "nightly-2025-01-01-aarch64-apple-darwin"], "rustup settings")
+        let pinned = ToolchainScanner.pinnedVersions(toolVersions: "nodejs 20.11.0 18.19.0\n# python 3.9\n",
+                                                     miseConfig: "[env]\nA = \"b\"\n[tools]\nnode = \"22\"\npython = [\"3.12\", \"3.11\"]\n")
+        check(pinned["nodejs"] == ["20.11.0", "18.19.0"] && pinned["node"] == ["22"] && pinned["python"] == ["3.12", "3.11"]
+              && pinned["A"] == nil, "asdf and mise pins")
+        check(ToolchainScanner.javaVersion(release: "IMPLEMENTOR=\"Eclipse\"\nJAVA_VERSION=\"21.0.1\"\n") == "21.0.1", "JDK release file")
+        let extensions = Data(#"[{"identifier":{"id":"a.b"},"version":"1.2.0","relativeLocation":"a.b-1.2.0"},{"location":{"path":"/Users/t/.vscode/extensions/c.d-2.0.0"}}]"#.utf8)
+        check(AppCacheScanner.leftoverExtensions(folders: ["a.b-1.1.0", "a.b-1.2.0", "c.d-2.0.0", "e.f-0.1.0"], extensionsJSON: extensions,
+                                                 obsolete: Data(#"{"e.f-0.1.0":true}"#.utf8)) == ["a.b-1.1.0", "e.f-0.1.0"],
+              "editor extensions no longer listed")
+        check(AppCacheScanner.leftoverExtensions(folders: ["a"], extensionsJSON: Data("[]".utf8), obsolete: nil) == nil,
+              "empty extension list: nothing offered")
+        let apps: Set<String> = ["com.foo.app", "dev.me.Tool"]
+        check(AppCacheScanner.isInstalled(bundleID: "com.foo.app.widget", resolve: apps.contains), "extension of an installed app")
+        check(!AppCacheScanner.isInstalled(bundleID: "com.gone.app", resolve: apps.contains), "container of a removed app")
+        check(!AppCacheScanner.isInstalled(bundleID: "com.foo", resolve: { _ in false }), "nothing resolves")
+        check(AIModelScanner.oldBackends(["llama.cpp-mac-arm64-2.73.0", "llama.cpp-mac-arm64-2.71.1", "mlx-llm-mac-1.14.0", "vendor"])
+              == ["llama.cpp-mac-arm64-2.71.1"], "old LM Studio runtimes")
+        let lima = #"{"name":"default","status":"Running","dir":"/Users/t/.lima/default"}"# + "\n" + #"{"name":"k8s","status":"Stopped","dir":"/Users/t/.lima/k8s"}"#
+        check(VMRow.parse(lima) == [VMRow(name: "default", running: true, dir: "/Users/t/.lima/default"),
+                                    VMRow(name: "k8s", running: false, dir: "/Users/t/.lima/k8s")], "limactl list --json")
+        check(VMRow.parse(#"[{"Name":"podman-machine-default*","Running":false}]"#) == [VMRow(name: "podman-machine-default", running: false)],
+              "podman machine list")
+        check(VMRow.parse(#"[{"Name":"sequoia","Source":"local","State":"running"}]"#).first?.running == true, "tart list")
+        check(VMRow.parse("").isEmpty, "no machines")
+        check(FilesScanner.isInstaller("Xcode_26.xip") && FilesScanner.isInstaller("App.DMG") && !FilesScanner.isInstaller("notes.zip"),
+              "installer extensions")
+        check(FilesScanner.localSnapshotCount("Snapshots for disk /:\ncom.apple.TimeMachine.2026-11-25-101010.local\n") == 1,
+              "Time Machine snapshots")
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let plist = try! PropertyListSerialization.data(fromPropertyList: ["Device Name": "iPhone de T", "Product Type": "iPhone16,2",
+                                                                           "Product Version": "27.2", "Last Backup Date": date],
+                                                        format: .xml, options: 0)
+        let backup = FilesScanner.backupInfo(plist: plist)
+        check(backup.deviceName == "iPhone de T" && backup.productVersion == "27.2" && backup.lastBackup == date, "backup Info.plist")
+    }
+
+    static func toolchainsFakeHome() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        for version in ["v18.20.0", "v20.11.0"] { write(home + "/.nvm/versions/node/\(version)/bin/node", bytes: 1_100_000) }
+        write(home + "/.nvm/alias/default")
+        try? "20".write(toFile: home + "/.nvm/alias/default", atomically: true, encoding: .utf8)
+        for version in ["3.11.9", "3.12.4"] { write(home + "/.pyenv/versions/\(version)/bin/python", bytes: 1_100_000) }
+        try? "3.12.4\n".write(toFile: home + "/.pyenv/version", atomically: true, encoding: .utf8)
+        for name in ["stable-aarch64-apple-darwin", "1.75.0-aarch64-apple-darwin"] {
+            write(home + "/.rustup/toolchains/\(name)/bin/rustc", bytes: 1_100_000)
+        }
+        try? "default_toolchain = \"stable-aarch64-apple-darwin\"\n".write(toFile: home + "/.rustup/settings.toml", atomically: true, encoding: .utf8)
+        for version in ["17.0.9-tem", "21.0.1-tem"] { write(home + "/.sdkman/candidates/java/\(version)/bin/java", bytes: 1_100_000) }
+        try? FileManager.default.createSymbolicLink(atPath: home + "/.sdkman/candidates/java/current", withDestinationPath: "21.0.1-tem")
+        let items = await ToolchainScanner().scan(ScanContext(home: home)).items
+        let titles = Set(items.map(\.title))
+        check(titles.contains("Node v18.20.0") && !titles.contains("Node v20.11.0"), "nvm default kept: \(titles.sorted())")
+        check(titles.contains("Python 3.11.9") && !titles.contains("Python 3.12.4"), "pyenv global kept")
+        check(titles.contains("1.75.0-aarch64-apple-darwin") && !titles.contains("stable-aarch64-apple-darwin"), "rustup default kept")
+        check(titles.contains("java 17.0.9-tem") && !titles.contains("java 21.0.1-tem"), "SDKMAN current kept")
+        check(items.first { $0.title == "Node v18.20.0" }?.badges == ["Old version"], "old Node marked")
+    }
+
+    static func nestedArtifact() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let root = home + "/Developer"
+        write(root + "/shop/Gemfile")
+        write(root + "/shop/vendor/bundle/ruby/3.3.0/gems/rails.rb", bytes: 1_100_000)
+        write(root + "/shop/vendor/assets/app.js", bytes: 1_100_000)
+        let items = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [root])).items
+        check(items.map(\.id) == ["project:" + root + "/shop/vendor/bundle"], "only vendor/bundle is found: \(items.map(\.id))")
+        check(items.first?.markers == [root + "/shop/Gemfile"], "its marker is the project's Gemfile")
+        if let item = items.first {
+            let outcome = await Cleaner.clean(item, home: home)
+            check(outcome.ok && !DiskUsage.exists(root + "/shop/vendor/bundle") && DiskUsage.exists(root + "/shop/vendor/assets/app.js"),
+                  "vendor/bundle deleted, vendor/assets kept: \(outcome.message)")
+        }
+    }
+
+    static func liveCleanup() async {
+        // Lines come while the tool runs; \r ends a line too, blank lines are dropped.
+        let lines = LockedBox([String]())
+        let printed = await Shell.run("/usr/bin/printf", ["one\\ntwo\\rthree\\n\\n"]) { line in lines.mutate { $0.append(line) } }
+        check(printed.ok && lines.value == ["one", "two", "three"], "lines streamed: \(lines.value)")
+
+        // Cancelling the task interrupts the tool like Ctrl-C.
+        let start = Date()
+        let sleeper = Task { await Shell.run("/bin/sleep", ["30"]) }
+        try? await Task.sleep(for: .milliseconds(300))
+        sleeper.cancel()
+        let slept = await sleeper.value
+        check(slept.interrupted && !slept.ok && Date().timeIntervalSince(start) < 5, "cancelled command interrupted")
+
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let root = home + "/Developer"
+        write(root + "/a/x/1", bytes: 40_000)
+        write(root + "/a/x/2")
+        write(root + "/a/3")
+        write(root + "/b/4")
+        // A hard link out of the tree: deleting it inside frees nothing.
+        try? FileManager.default.linkItem(atPath: root + "/b/4", toPath: home + "/kept")
+        let item = Item(id: "live", category: .projects, title: "x", detail: "", size: 1, safety: .review,
+                        action: .remove([root + "/a", root + "/b"]), roots: [root])
+
+        // Stopped before it began: nothing is touched, nothing is logged.
+        let stoppedTask = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await Cleaner.clean(item, home: home)
+        }
+        let stopped = await stoppedTask.value
+        check(stopped.stopped && stopped.message.isEmpty && DiskUsage.exists(root + "/a/x/1") && DiskUsage.exists(root + "/b/4"),
+              "a stopped removal leaves every path: \(stopped.message)")
+
+        let monitor = CleanMonitor()
+        let outcome = await Cleaner.clean(item, home: home, monitor: monitor)
+        let progress = monitor.progress
+        check(outcome.ok && !DiskUsage.exists(root + "/a") && !DiskUsage.exists(root + "/b"), "removal done: \(outcome.message)")
+        check(progress.files == 4 && progress.stepNumber == 2 && progress.stepCount == 2,
+              "files counted as deleted: \(progress.files), step \(progress.stepNumber)/\(progress.stepCount)")
+        check(progress.bytes >= 40_000 && progress.bytes < 40_000 + 3 * 65_536, "deleted bytes leave the hard link out: \(progress.bytes)")
+    }
+
+    static func dockerDetails() {
+        guard let details = DockerDetails.parse(String(decoding: fixture("docker-df-verbose.json"), as: UTF8.self)) else {
+            return check(false, "docker system df -v parsed")
+        }
+        check(details.images.count == 3, "images grouped by ID: \(details.images.map(\.references))")
+        let postgres = details.images.first { $0.references.contains("postgres:17") }
+        check(postgres?.references == ["postgres:17", "postgres:latest"] && postgres?.unique == 402_400_000, "two tags, unique size")
+        check(details.images.contains { $0.references.isEmpty && $0.removalArguments.first?.hasPrefix("sha256:") == true },
+              "untagged image removed by ID")
+        let web = details.containers.first { $0.name == "shop-web-1" }
+        check(web?.isRunning == true && web?.project == "shop" && web?.projectDirectory == "/Users/t/Developer/shop",
+              "running Compose container with its project")
+        check(details.containers.first { $0.name == "shop-db-1" }?.mounts == ["/host_mnt/Users/t/init.sql", "shop_pgdata"], "mounts")
+        check(DockerDetails.labels("a=1,com.docker.compose.project.config_files=/x/a.yml,/x/b.yml,b=2")
+              == ["a": "1", "com.docker.compose.project.config_files": "/x/a.yml,/x/b.yml", "b": "2"], "labels with commas")
+        check(DockerDetails.date("2026-11-18 22:32:41 +0100 CET") == Date(timeIntervalSince1970: 1_795_037_561), "Go date")
+        check(DockerDetails.date("2026-11-23 14:01:53.073422631 +0000 UTC") != nil, "Go date with fractions")
+        let items = DockerScanner.items(details, context: ScanContext(home: "/Users/t"))
+        func item(_ id: String) -> Item? { items.first { $0.id == id } }
+        check(item("docker.container:aaa1")?.action == CleanAction.none, "running container has no action")
+        check(item("docker.container:bbb2")?.action == .run([Command("docker", ["container", "rm", "bbb2"])]), "stopped container removed")
+        check(item("docker.image:" + (postgres?.id ?? ""))?.action == .run([Command("docker", ["image", "rm", "postgres:17", "postgres:latest"])])
+              && item("docker.image:" + (postgres?.id ?? ""))?.cleanupPhase == 1, "image removed by all its tags, after containers")
+        check(items.first { $0.title == "nginx:1.27" }?.action == CleanAction.none, "image of a running container has no action")
+        check(item("docker.volume:shop_pgdata")?.safety == .caution && item("docker.volume:shop_pgdata")?.cleanupPhase == 2
+              && item("docker.volume:shop_pgdata")?.note?.contains("shop-db-1") == true, "volume of a stopped container")
+        check(items.contains { $0.badges.contains("Anonymous") }, "anonymous volume")
+        check(item("docker.buildcache")?.size == 2_300_000_000, "build cache counts only entries not in use")
+        let order = [item("docker.volume:shop_pgdata")!, item("docker.container:bbb2")!].enumerated()
+            .sorted { ($0.element.cleanupPhase, $0.offset) < ($1.element.cleanupPhase, $1.offset) }.map(\.element.id)
+        check(order == ["docker.container:bbb2", "docker.volume:shop_pgdata"], "containers are removed before their volumes")
+    }
+
+    static func xcodeChecks() async {
+        let json = #"{"assetPath":"/System/Library/AssetsV2/x/abc.asset/AssetData","buildVersion":"27B47","status":"installed"}"#
+        let info = XcodeScanner.componentInfo(json)
+        check(info.installed && info.assetPath?.hasSuffix("/AssetData") == true && info.version == "27B47", "xcodebuild component")
+        check(!XcodeScanner.componentInfo(#"{"status":"No updates"}"#).installed, "component not installed")
+        check(XcodeScanner.deviceModel(fromSupportFolder: "iPhone16,2 27.2 (24B119)") == "iPhone16,2"
+              && XcodeScanner.deviceModel(fromSupportFolder: "17.4 (21E219)") == "", "device support model")
+        func runtime(_ id: String, _ build: String, _ runtime: String) -> SimRuntime {
+            let json = #"{"identifier":"\#(id)","build":"\#(build)","version":"27.2","runtimeIdentifier":"\#(runtime)","state":"Ready"}"#
+            return try! JSONDecoder().decode(SimRuntime.self, from: Data(json.utf8))
+        }
+        let runtimes = [runtime("A", "24B5", "iOS-27-2"), runtime("B", "24B119", "iOS-27-2"), runtime("C", "24A1", "iOS-27-0")]
+        check(SimulatorScanner.outdatedRuntimes(runtimes) == ["A"], "older build of the same runtime is outdated")
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let derived = home + "/Library/Developer/Xcode/DerivedData/App-abcdefghijklmnopqrstu"
+        write(derived + "/Build/Products/app.o", bytes: 3_000_000)
+        write(derived + "/Index.noindex/DataStore/x", bytes: 2_000_000)
+        write(derived + "/Logs/build.xcactivitylog", bytes: 100)
+        let items = await XcodeScanner().scan(ScanContext(home: home)).items
+        let app = items.first { $0.id == "xcode.derived:App-abcdefghijklmnopqrstu" }
+        check(app?.note?.hasPrefix("Build ") == true && app?.note?.contains("Index") == true
+              && (app?.size ?? 0) >= 5_000_000, "DerivedData split by part: \(app?.note ?? "none")")
+    }
+
+    static func bubbles() {
+        let radii = BubbleLayout.radii(for: [47.6, 11.1, 10.9, 9.4, 0.48, 0.46, 0.44, 0.23, 0.8, 3, 2, 1])
+        check(radii.first == 1, "largest radius is 1")
+        check(radii.min()! >= 0.3, "small values stay legible")
+        let width = 880.0, height = 520.0
+        let circles = BubbleLayout.layout(radii: radii, width: width, height: height)
+        check(circles.count == radii.count, "one circle per value")
+        var overlapping = false
+        for i in circles.indices { for j in circles.indices where j > i { if BubbleLayout.overlaps(circles[i], circles[j]) { overlapping = true } } }
+        check(!overlapping, "circles do not overlap")
+        check(circles.allSatisfy { $0.x - $0.r >= 15.9 && $0.x + $0.r <= width - 15.9 && $0.y - $0.r >= 15.9 && $0.y + $0.r <= height - 15.9 },
+              "circles stay inside the padded box")
+        check(circles.max { $0.r < $1.r } == circles[0], "the largest value gets the largest circle")
+        check(BubbleLayout.layout(radii: [], width: width, height: height).isEmpty, "no values")
+        let ordered = BubbleLayout.layout(radii: [0.5, 1, 0.5], width: width, height: height, order: [0, 1, 2])
+        var orderedOverlap = false
+        for i in ordered.indices { for j in ordered.indices where j > i { if BubbleLayout.overlaps(ordered[i], ordered[j]) { orderedOverlap = true } } }
+        check(ordered.count == 3 && !orderedOverlap, "a custom placement order still packs without overlap")
+        // Relaxation: no overlap, stable when nothing changes, local moves when one bubble grows.
+        let start = circles.map { BubbleLayout.Point(x: ($0.x - width / 2) / 100, y: ($0.y - height / 2) / 100) }
+        let unitRadii = circles.map { $0.r / 100 }
+        let settled = BubbleLayout.relax(start, radii: unitRadii, aspect: width / height)
+        var settledOverlap = false
+        for i in settled.indices { for j in settled.indices where j > i {
+            if hypot(settled[i].x - settled[j].x, settled[i].y - settled[j].y) < unitRadii[i] + unitRadii[j] - 1e-6 { settledOverlap = true }
+        } }
+        check(!settledOverlap, "relaxed circles do not overlap")
+        let again = BubbleLayout.relax(settled, radii: unitRadii, aspect: width / height)
+        check(zip(settled, again).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.05 }, "relaxing a settled layout barely moves it")
+        var grown = unitRadii
+        grown[4] *= 1.22
+        let regrown = BubbleLayout.relax(settled, radii: grown, aspect: width / height)
+        let largestMove = zip(settled, regrown).map { hypot($0.x - $1.x, $0.y - $1.y) }.max()!
+        check(largestMove < unitRadii.max()!, "growing one bubble only nudges the others: \(largestMove)")
+        let fitted = BubbleLayout.fit(regrown, radii: grown, width: width, height: height)
+        check(fitted.allSatisfy { $0.x - $0.r >= 15.9 && $0.x + $0.r <= width - 15.9 && $0.y - $0.r >= 15.9 && $0.y + $0.r <= height - 15.9 },
+              "fitted circles stay inside the box")
+        let single = BubbleLayout.layout(radii: [1], width: 400, height: 300)
+        check(abs(single[0].x - 200) < 0.001 && abs(single[0].y - 150) < 0.001, "a single circle is centered")
+    }
+}

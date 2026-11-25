@@ -1,0 +1,152 @@
+import SwiftUI
+
+struct DashboardView: View {
+    @Environment(ScanStore.self) private var store
+    @Binding var route: Route
+    @State private var confirming: ConfirmRequest?
+
+    private var actionable: [Item] { store.actionableItems }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 14) {
+                DiskCard(reclaimable: ScanStore.total(actionable), selected: ScanStore.total(store.selectedItems))
+                summaryPanel
+                if !store.fullDiskAccess { FullDiskAccessBanner() }
+            }
+            .frame(width: 380)
+            .zIndex(1)  // above the bubble map's glow
+            VStack(spacing: 8) {
+                bubbles
+                SelectionBar(count: store.selectedItems.count, size: ScanStore.total(store.selectedItems)) {
+                    memoryPill
+                } trailing: {
+                    Button("Review and clean…") { confirming = ConfirmRequest(items: store.selectedItems) }
+                        .buttonStyle(AccentButtonStyle())
+                        .disabled(store.selectedItems.isEmpty || store.cleanup?.finished == false)
+                }
+            }
+        }
+        .sheet(item: $confirming) { ConfirmSheet(items: $0.items) }
+        .task {
+            while !Task.isCancelled {
+                await store.refreshResources()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    private var summaryPanel: some View {
+        let categories = store.visibleCategories.map { ($0, store.total(in: $0)) }.sorted { $0.1 > $1.1 }
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("You can free").font(.system(size: 13)).foregroundStyle(Theme.secondaryText)
+                Text(Bytes.format(ScanStore.total(actionable)))
+                    .font(.system(size: 40, weight: .bold)).monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("\(actionable.count) items in \(categories.filter { $0.1 > 0 }.count) categories")
+                    .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                HStack(spacing: 14) {
+                    ForEach(Safety.allCases, id: \.self) { safety in
+                        HStack(spacing: 5) {
+                            Image(systemName: safety.symbol).foregroundStyle(safety.color)
+                            Text(Bytes.format(ScanStore.total(actionable.filter { $0.safety == safety }))).monospacedDigit()
+                        }
+                        .help("\(safety.title): \(safety.explanation)")
+                    }
+                }
+                .font(.system(size: 12, weight: .medium))
+                .padding(.top, 6)
+            }
+            .padding(18)
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(categories, id: \.0) { category, total in
+                        Button { route = .category(category) } label: {
+                            HStack(spacing: 12) {
+                                IconView(source: Icons.source(for: category), size: 30)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(category.title).font(.system(size: 14, weight: .medium))
+                                    Text("\(store.items(in: category).filter(\.action.isActionable).count) items")
+                                        .font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
+                                }
+                                Spacer()
+                                if store.states[category]?.scanning ?? true {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Text(total > 0 ? Bytes.format(total) : "—")
+                                        .font(.system(size: 13, weight: .medium)).monospacedDigit()
+                                        .foregroundStyle(Theme.secondaryText)
+                                }
+                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .help(category.summary)
+                    }
+                }
+                .padding(8)
+            }
+        }
+        .glassPanel()
+    }
+
+    @ViewBuilder private var bubbles: some View {
+        let items = store.visibleCategories.compactMap { category -> Bubble? in
+            let total = store.total(in: category)
+            guard total > 0 else { return nil }
+            let selected = store.items(in: category).contains { store.selection.contains($0.id) }
+            return Bubble(id: category.rawValue, title: category.title, value: total, valueText: Bytes.format(total),
+                          icon: Icons.source(for: category), checked: selected)
+        }
+        if items.isEmpty {
+            VStack(spacing: 10) {
+                ProgressView()
+                Text(store.isScanning ? "Analyzing your Mac…" : "Nothing to free.").foregroundStyle(Theme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            BubbleMap(bubbles: items) { id in
+                if let category = CategoryID(rawValue: id) { route = .category(category) }
+            }
+        }
+    }
+
+    private var memoryPill: some View {
+        Button { route = .running } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "memorychip").foregroundStyle(Theme.mint)
+                Text("Dev tools use \(Bytes.formatMemory(store.resources.devMemory)) of RAM")
+                if !store.resources.simulators.isEmpty {
+                    Text("· \(store.resources.simulators.count) simulator(s)").foregroundStyle(Theme.secondaryText)
+                }
+            }
+            .font(.system(size: 13, weight: .medium))
+        }
+        .buttonStyle(GlassButtonStyle())
+    }
+}
+
+/// A list row that lights up on hover.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        RowButtonBody(configuration: configuration)
+    }
+}
+
+private struct RowButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var hovering = false
+
+    var body: some View {
+        configuration.label
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(configuration.isPressed ? 0.14 : hovering ? 0.07 : 0)))
+            .onHover { hovering = $0 }
+    }
+}

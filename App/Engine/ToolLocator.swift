@@ -1,0 +1,72 @@
+import Foundation
+
+/// Finds command line tools. An app opened from the Finder gets a minimal PATH,
+/// so the usual install folders are searched directly.
+nonisolated enum ToolLocator {
+    static let home = NSHomeDirectory()
+    static let xcodeDeveloperDir = "/Applications/Xcode.app/Contents/Developer"
+
+    static let searchPaths: [String] = {
+        var paths = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"]
+        if let node = nvmDefaultBin() { paths.append(node) }
+        paths += [home + "/.bun/bin", home + "/.cargo/bin", home + "/go/bin", home + "/.local/bin",
+                  home + "/Library/Android/sdk/platform-tools", home + "/Library/Android/sdk/cmdline-tools/latest/bin",
+                  home + "/Library/Android/sdk/emulator", "/Applications/Docker.app/Contents/Resources/bin",
+                  "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        return paths
+    }()
+
+    static func path(of tool: String) -> String? {
+        if tool.hasPrefix("/") { return FileManager.default.isExecutableFile(atPath: tool) ? tool : nil }
+        return searchPaths.lazy.map { $0 + "/" + tool }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    static func has(_ tool: String) -> Bool { path(of: tool) != nil }
+
+    /// Environment for child processes: the search paths, and Xcode when `xcode-select`
+    /// points at the Command Line Tools (which have no simctl).
+    static let environment: [String: String] = {
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = searchPaths.joined(separator: ":")
+        env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_NO_ENV_HINTS"] = "1"
+        env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
+        env["NO_COLOR"] = "1"
+        if env["DEVELOPER_DIR"] == nil, let dir = developerDir() { env["DEVELOPER_DIR"] = dir }
+        return env
+    }()
+
+    static func developerDir() -> String? {
+        let selected = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link")) ?? ""
+        if !selected.isEmpty, !selected.contains("CommandLineTools") { return selected }
+        return FileManager.default.fileExists(atPath: xcodeDeveloperDir) ? xcodeDeveloperDir : nil
+    }
+
+    /// The Xcode app in use (`/Applications/Xcode.app`), so old copies can be told apart.
+    static func activeXcode() -> String? {
+        guard let dir = developerDir(), let range = dir.range(of: ".app/") else { return nil }
+        return String(dir[..<range.lowerBound]) + ".app"
+    }
+
+    /// nvm's default Node (`~/.nvm/alias/default` holds `24` or `v24.1.0`).
+    static func nvmDefaultBin() -> String? {
+        nvmDefaultVersion().map { home + "/.nvm/versions/node/\($0)/bin" }
+    }
+
+    static func nvmDefaultVersion() -> String? {
+        let versionsDir = home + "/.nvm/versions/node"
+        let versions = DiskUsage.entries(versionsDir).filter { $0.hasPrefix("v") }
+        guard !versions.isEmpty else { return nil }
+        let alias = (try? String(contentsOfFile: home + "/.nvm/alias/default", encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let wanted = alias.hasPrefix("v") ? alias : "v" + alias
+        let matching = versions.filter { $0 == wanted || $0.hasPrefix(wanted + ".") }
+        return (matching.isEmpty ? versions : matching).max { compareVersions($0, $1) }
+    }
+
+    /// `v18.2.0` < `v24.1.0`, numerically.
+    static func compareVersions(_ a: String, _ b: String) -> Bool {
+        let parse = { (s: String) in s.drop { !$0.isNumber }.split(separator: ".").map { Int($0) ?? 0 } }
+        return parse(a).lexicographicallyPrecedes(parse(b))
+    }
+}

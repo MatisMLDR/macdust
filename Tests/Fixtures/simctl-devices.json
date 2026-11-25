@@ -1,0 +1,15 @@
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2" : [
+      { "dataPath" : "/Users/t/Library/Developer/CoreSimulator/Devices/4715DB3D/data", "dataPathSize" : 679182336,
+        "udid" : "4715DB3D-0B40-4564-AE29-7A5D5227BD59", "lastUsedAt" : "2026-11-24T16:39:51Z", "isAvailable" : true,
+        "state" : "Booted", "name" : "Mixette slim" },
+      { "udid" : "65EDAF91-FF4F-4E91-B4FF-9E2C3535A9AA", "isAvailable" : true, "dataPathSize" : 18337792,
+        "state" : "Shutdown", "name" : "iPhone 18 Pro" }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-0" : [
+      { "udid" : "11111111-2222-3333-4444-555555555555", "isAvailable" : false,
+        "availabilityError" : "runtime profile not found", "state" : "Shutdown", "name" : "iPhone 16" }
+    ]
+  }
+}

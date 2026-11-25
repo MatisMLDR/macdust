@@ -1,0 +1,14 @@
+{
+  "0434DDCA-6EB6-4DE1-8110-D5604827BD76" : {
+    "build" : "24B91016s", "deletable" : true, "identifier" : "0434DDCA-6EB6-4DE1-8110-D5604827BD76",
+    "platformIdentifier" : "com.apple.platform.iphonesimulator",
+    "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4",
+    "sizeBytes" : 8338867041, "state" : "Ready", "version" : "27.2"
+  },
+  "B5C68DDF-2DF6-4C5E-A1B8-76974449053F" : {
+    "build" : "24B8117", "deletable" : true, "identifier" : "B5C68DDF-2DF6-4C5E-A1B8-76974449053F",
+    "lastUsedAt" : "2026-11-24T16:40:15Z", "platformIdentifier" : "com.apple.platform.iphonesimulator",
+    "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+    "sizeBytes" : 8315434484, "state" : "Ready", "version" : "27.2"
+  }
+}

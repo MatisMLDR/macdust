@@ -1,0 +1,4 @@
+Would remove: /Users/t/Library/Caches/Homebrew/downloads/abc--ffmpeg-8.0.bottle.tar.gz (21.1MB)
+Would remove: /Users/t/Library/Logs/Homebrew/ruby (64B)
+Would remove (empty directory): /opt/homebrew/lib/gio
+==> This operation would free approximately 6.2GB of disk space.

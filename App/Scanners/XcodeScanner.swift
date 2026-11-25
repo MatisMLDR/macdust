@@ -1,0 +1,246 @@
+import Foundation
+
+nonisolated struct XcodeScanner: CategoryScanner {
+    let category = CategoryID.xcode
+    static let xcodeApp = AppRef(name: "Xcode", bundleIDs: ["com.apple.dt.Xcode"])
+
+    func scan(_ context: ScanContext) async -> ScanReport {
+        let xcode = context.path("Library/Developer/Xcode")
+        guard DiskUsage.isDirectory(xcode) || ToolLocator.activeXcode() != nil else { return ScanReport() }
+        var candidates = await derivedData(xcode + "/DerivedData", context: context)
+        candidates += deviceSupport(xcode)
+        candidates += archives(xcode + "/Archives")
+        candidates += caches(context)
+        candidates += deviceSets(context)
+        candidates += developerDiskImages()
+        candidates += await components()
+        candidates += oldXcodes()
+        return ScanReport(items: await Measure.items(candidates))
+    }
+
+    /// DerivedData's shared folders, by what they hold.
+    static let derivedDataTitles: [String: String] = [
+        "ModuleCache.noindex": String(localized: "Module cache"),
+        "SDKExplicitPrecompiledModules": String(localized: "Precompiled SDK modules"),
+        "SymbolCache.noindex": String(localized: "Symbol cache"),
+        "SDKStatCaches.noindex": String(localized: "SDK stat cache"),
+        "CompilationCache.noindex": String(localized: "Compilation cache"),
+    ]
+
+    /// A project's DerivedData folder, part by part: `Build` (products and intermediates), `Index.noindex`,
+    /// `SourcePackages` (Swift packages checked out), `Logs`.
+    static func derivedDataPart(_ name: String) -> String {
+        switch name {
+        case "Build": String(localized: "Build")
+        case "Index.noindex", "Index": String(localized: "Index")
+        case "SourcePackages": String(localized: "Packages")
+        case "Logs": String(localized: "Logs")
+        default: String(localized: "Other")
+        }
+    }
+
+    /// Each folder is measured part by part (in parallel), so its note says what takes the space.
+    private func derivedData(_ root: String, context: ScanContext) async -> [Candidate] {
+        let folders = Measure.subdirectories(root)
+        let parts = await Parallel.map(folders) { folder -> [(String, Int64)] in
+            DiskUsage.entries(folder).map { name in (Self.derivedDataPart(name), DiskUsage.measure(folder + "/" + name)?.exclusive ?? 0) }
+        }
+        return zip(folders, parts).map { path, parts in
+            let name = (path as NSString).lastPathComponent
+            let info = Self.derivedDataInfo(path + "/info.plist")
+            var badges: [String] = []
+            var detail = DisplayPath.tilde(path)
+            var title = Self.derivedDataTitles[name] ?? Self.projectName(fromDerivedDataFolder: name)
+            if let workspace = info.workspacePath {
+                detail = DisplayPath.tilde(workspace)
+                title = ((workspace as NSString).lastPathComponent as NSString).deletingPathExtension
+                if Self.canCheck(workspace, context: context), !DiskUsage.exists(workspace) {
+                    badges.append(String(localized: "Project gone"))
+                }
+            }
+            var note = String(localized: "Xcode rebuilds it at the next build.")
+            let sizes = Dictionary(parts, uniquingKeysWith: +).filter { $0.value >= 1_000_000 }.sorted { $0.value > $1.value }
+            if sizes.count > 1 || (sizes.first.map { $0.key != String(localized: "Other") } ?? false) {
+                note = sizes.map { "\($0.key) \(Bytes.format($0.value))" }.joined(separator: " · ") + ". " + note
+            }
+            return Candidate(id: "xcode.derived:\(name)", category: category, title: title, paths: [path],
+                             safety: .safe, detail: detail, group: "DerivedData", note: note, badges: badges,
+                             roots: [root], lastUsed: info.lastAccessed, knownSize: parts.reduce(0) { $0 + $1.1 })
+        }
+    }
+
+    /// Folders macOS guards (Documents, Desktop, Downloads) are checked only with Full Disk Access: otherwise the
+    /// check would trigger a privacy prompt.
+    static func canCheck(_ path: String, context: ScanContext) -> Bool {
+        let guarded = ["Documents", "Desktop", "Downloads"].map { context.path($0) + "/" }
+        return context.fullDiskAccess || !guarded.contains(where: path.hasPrefix)
+    }
+
+    /// Simulator device sets that Xcode keeps apart: SwiftUI previews and playgrounds. Emptied with simctl.
+    private func deviceSets(_ context: ScanContext) -> [Candidate] {
+        let previews = context.path("Library/Developer/Xcode/UserData/Previews")
+        let playgrounds = context.path("Library/Developer/XCPGDevices")
+        return [
+            Candidate(id: "xcode.cache:Library/Developer/Xcode/UserData/Previews", category: category,
+                      title: String(localized: "SwiftUI previews"), paths: [previews], safety: .safe,
+                      method: .commands([Command("xcrun", ["simctl", "--set", "previews", "delete", "all"])]),
+                      group: String(localized: "Caches"),
+                      note: String(localized: "Simulators that run SwiftUI previews. Xcode makes them again at the next preview."),
+                      blockedBy: Self.xcodeApp),
+            Candidate(id: "xcode.cache:Library/Developer/XCPGDevices", category: category,
+                      title: String(localized: "Playground devices"), paths: [playgrounds], safety: .safe,
+                      method: .commands([Command("xcrun", ["simctl", "--set", playgrounds, "delete", "all"])]),
+                      group: String(localized: "Caches"),
+                      note: String(localized: "Simulators that run playgrounds. Xcode makes them again when a playground runs."),
+                      blockedBy: Self.xcodeApp),
+        ]
+    }
+
+    /// Developer disk images mounted on devices to debug them, kept in /Library/Developer/DeveloperDiskImages.
+    private func developerDiskImages() -> [Candidate] {
+        let root = "/Library/Developer/DeveloperDiskImages"
+        guard DiskUsage.isDirectory(root) else { return [] }
+        return [Candidate(id: "xcode.ddis", category: category, title: String(localized: "Developer disk images"),
+                          paths: Measure.subdirectories(root), safety: .review,
+                          method: .commands([Command("xcrun", ["devicectl", "manage", "ddis", "clean"])]),
+                          detail: root, group: String(localized: "Device support"),
+                          note: String(localized: "Mounted on a device to run and debug apps. Xcode downloads them again when a device connects (devicectl manage ddis update)."),
+                          blockedBy: Self.xcodeApp)]
+    }
+
+    /// `xcodebuild -showComponent <name> -json`: `{"status": "installed", "assetPath": "…/x.asset/AssetData", …}`.
+    static func componentInfo(_ json: String) -> (installed: Bool, assetPath: String?, version: String?) {
+        let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+        return ((object["status"] as? String) == "installed", object["assetPath"] as? String, object["buildVersion"] as? String)
+    }
+
+    /// Components Xcode downloads on demand, deleted with `xcodebuild -deleteComponent`.
+    private func components() async -> [Candidate] {
+        guard ToolLocator.developerDir() != nil else { return [] }
+        let specs: [(String, String, String)] = [
+            ("metaltoolchain", String(localized: "Metal toolchain"),
+             String(localized: "Compiles Metal shaders (.metal files). An app that has some cannot build until it is downloaded again (Xcode > Settings > Components, or xcodebuild -downloadComponent metaltoolchain).")),
+            ("devicesupport", String(localized: "Device support component"),
+             String(localized: "Support for newer device OS versions. Downloaded again by Xcode when a device needs it.")),
+        ]
+        var candidates: [Candidate] = []
+        for (name, title, note) in specs {
+            let result = await Shell.run("xcodebuild", ["-showComponent", name, "-json"], timeout: 60)
+            let info = Self.componentInfo(result.stdout)
+            guard info.installed, let asset = info.assetPath else { continue }
+            // The `.asset` folder holds the component; `AssetData` is inside it.
+            let folder = asset.hasSuffix("/AssetData") ? (asset as NSString).deletingLastPathComponent : asset
+            candidates.append(Candidate(id: "xcode.component:\(name)", category: category,
+                                        title: title + (info.version.map { " (\($0))" } ?? ""), paths: [folder],
+                                        safety: .review, method: .commands([Command("xcodebuild", ["-deleteComponent", name])]),
+                                        group: String(localized: "Components"), note: note, blockedBy: Self.xcodeApp))
+        }
+        return candidates
+    }
+
+    /// `Mixette-abcdefghijklmnop` → `Mixette`
+    static func projectName(fromDerivedDataFolder name: String) -> String {
+        guard let dash = name.lastIndex(of: "-"), name.distance(from: dash, to: name.endIndex) > 10 else { return name }
+        return String(name[..<dash])
+    }
+
+    static func derivedDataInfo(_ plistPath: String) -> (workspacePath: String?, lastAccessed: Date?) {
+        guard let data = FileManager.default.contents(atPath: plistPath),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { return (nil, nil) }
+        return (plist["WorkspacePath"] as? String, plist["LastAccessedDate"] as? Date)
+    }
+
+    private func deviceSupport(_ xcode: String) -> [Candidate] {
+        let platforms = ["iOS", "watchOS", "tvOS", "visionOS", "macOS"]
+        return platforms.flatMap { platform -> [Candidate] in
+            let root = xcode + "/\(platform) DeviceSupport"
+            let versions = Measure.subdirectories(root)
+            // `iPhone16,2 27.2 (24B119)`: the newest folder of each device model is marked.
+            let byModel = Dictionary(grouping: versions) { Self.deviceModel(fromSupportFolder: ($0 as NSString).lastPathComponent) }
+            let newestByModel = byModel.mapValues { group in
+                group.max { (DiskUsage.info($0)?.modified ?? .distantPast) < (DiskUsage.info($1)?.modified ?? .distantPast) }
+            }
+            return versions.map { path in
+                let newest = newestByModel[Self.deviceModel(fromSupportFolder: (path as NSString).lastPathComponent)] ?? nil
+                return Candidate(id: "xcode.devicesupport:\(platform):\((path as NSString).lastPathComponent)", category: category,
+                                 title: "\(platform) \((path as NSString).lastPathComponent)", paths: [path], safety: .review,
+                                 group: String(localized: "Device support"),
+                                 note: String(localized: "Symbols copied from a connected device. Xcode copies them again the next time that device is plugged in."),
+                                 badges: path == newest ? [String(localized: "Most recent")] : [], roots: [root])
+            }
+        }
+    }
+
+    /// `iPhone16,2 27.2 (24B119)` → `iPhone16,2`; older folders (`17.4 (21E219)`) have no model.
+    static func deviceModel(fromSupportFolder name: String) -> String {
+        let first = name.split(separator: " ").first.map(String.init) ?? ""
+        return first.contains(",") ? first : ""
+    }
+
+    private func archives(_ root: String) -> [Candidate] {
+        Measure.subdirectories(root).flatMap { day in
+            Measure.subdirectories(day).filter { $0.hasSuffix(".xcarchive") }.map { path in
+                let info = Self.archiveInfo(path + "/Info.plist")
+                let name = info.name ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+                return Candidate(id: "xcode.archive:\(path)", category: category,
+                                 title: [name, info.version].compactMap { $0 }.joined(separator: " "),
+                                 paths: [path], safety: .caution, group: String(localized: "Archives"),
+                                 note: String(localized: "Holds the dSYMs needed to read crash reports of that build. Goes to the Trash."),
+                                 roots: [root], lastUsed: info.date)
+            }
+        }
+    }
+
+    static func archiveInfo(_ plistPath: String) -> (name: String?, version: String?, date: Date?) {
+        guard let data = FileManager.default.contents(atPath: plistPath),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { return (nil, nil, nil) }
+        let app = plist["ApplicationProperties"] as? [String: Any]
+        return (plist["Name"] as? String, app?["CFBundleShortVersionString"] as? String, plist["CreationDate"] as? Date)
+    }
+
+    private func caches(_ context: ScanContext) -> [Candidate] {
+        // Xcode 26 writes device logs to DeviceLogs; older versions to "iOS Device Logs".
+        let deviceLogs = Candidate(id: "xcode.cache:Library/Developer/Xcode/iOS Device Logs", category: category,
+                                   title: String(localized: "iOS device logs"),
+                                   paths: ["Library/Developer/Xcode/DeviceLogs", "Library/Developer/Xcode/iOS Device Logs"]
+                                       .map(context.path),
+                                   safety: .safe, group: String(localized: "Caches"),
+                                   note: String(localized: "Rebuilt by Xcode when needed."), blockedBy: Self.xcodeApp,
+                                   roots: [context.path("Library/Developer/Xcode")])
+        let entries: [(String, String, String, Safety)] = [
+            ("Library/Caches/com.apple.dt.Xcode", String(localized: "Xcode cache"), "Library/Caches", .safe),
+            ("Library/Caches/com.apple.dt.xcodebuild", String(localized: "xcodebuild cache"), "Library/Caches", .safe),
+            ("Library/Developer/Xcode/DocumentationCache", String(localized: "Documentation cache"),
+             "Library/Developer/Xcode", .safe),
+            ("Library/Developer/Xcode/Products", String(localized: "Exported products"), "Library/Developer/Xcode", .review),
+            ("Library/Developer/Xcode/UserData/IB Support", String(localized: "Interface Builder cache"),
+             "Library/Developer/Xcode/UserData", .safe),
+        ]
+        return [deviceLogs] + entries.map { relative, title, root, safety in
+            Candidate(id: "xcode.cache:\(relative)", category: category, title: title,
+                      paths: [context.path(relative)], safety: safety, group: String(localized: "Caches"),
+                      note: String(localized: "Rebuilt by Xcode when needed."), blockedBy: Self.xcodeApp,
+                      roots: [context.path(root)])
+        }
+    }
+
+    /// Copies such as `/Applications/Xcode-26.4.app` other than the one in use.
+    private func oldXcodes() -> [Candidate] {
+        let active = ToolLocator.activeXcode()
+        return DiskUsage.entries("/Applications")
+            .filter { $0.hasPrefix("Xcode") && $0.hasSuffix(".app") }
+            .map { "/Applications/" + $0 }
+            .filter { $0 != active }
+            .map { path in
+                let version = Bundle(path: path)?.infoDictionary?["CFBundleShortVersionString"] as? String
+                return Candidate(id: "xcode.app:\(path)", category: category,
+                                 title: ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+                                    + (version.map { " (\($0))" } ?? ""),
+                                 paths: [path], safety: .caution, group: String(localized: "Other Xcode copies"),
+                                 note: String(localized: "Not the Xcode in use. Goes to the Trash."),
+                                 blockedBy: Self.xcodeApp, roots: ["/Applications"])
+            }
+    }
+}

@@ -1,0 +1,6 @@
+build/
+*.xcodeproj/
+.DS_Store
+xcuserdata/
+dist/
+CLAUDE.md

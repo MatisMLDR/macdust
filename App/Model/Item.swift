@@ -1,0 +1,152 @@
+import Foundation
+
+/// How much is lost when an item is cleaned.
+nonisolated enum Safety: Int, Codable, Sendable, CaseIterable, Comparable {
+    /// A cache the owner rebuilds on its own.
+    case safe
+    /// Rebuilt too, but at a cost: a reinstall, a download, a long build.
+    case review
+    /// May hold data that cannot be rebuilt: volumes, archives, transcripts, offline music.
+    case caution
+
+    static func < (lhs: Safety, rhs: Safety) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    var title: String {
+        switch self {
+        case .safe: String(localized: "Safe")
+        case .review: String(localized: "Check")
+        case .caution: String(localized: "Caution")
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .safe: String(localized: "Rebuilt automatically when needed.")
+        case .review: String(localized: "Rebuilt, but it costs a reinstall, a download or a long build.")
+        case .caution: String(localized: "May hold data that cannot be rebuilt.")
+        }
+    }
+}
+
+/// A command line run without a shell: the tool is resolved by `ToolLocator`.
+nonisolated struct Command: Sendable, Hashable, Codable {
+    var tool: String
+    var arguments: [String]
+    var timeout: TimeInterval = 900
+
+    init(_ tool: String, _ arguments: [String], timeout: TimeInterval = 900) {
+        self.tool = tool
+        self.arguments = arguments
+        self.timeout = timeout
+    }
+
+    var display: String {
+        ([tool] + arguments).map { $0.contains(" ") || $0.isEmpty ? "'\($0)'" : $0 }.joined(separator: " ")
+    }
+}
+
+nonisolated enum CleanAction: Sendable, Hashable {
+    /// Deleted for good once checked by `PathGuard`.
+    case remove([String])
+    /// Moved to the Trash.
+    case trash([String])
+    /// The tool's own cleanup commands, run in order.
+    case run([Command])
+    /// Shown for information only.
+    case none
+
+    var isActionable: Bool {
+        switch self {
+        case .none: false
+        case .remove(let paths), .trash(let paths): !paths.isEmpty
+        case .run(let commands): !commands.isEmpty
+        }
+    }
+
+    var methodLabel: String {
+        switch self {
+        case .remove: String(localized: "Delete")
+        case .trash: String(localized: "Move to Trash")
+        case .run(let commands): commands.last?.display ?? ""
+        case .none: String(localized: "Not cleaned")
+        }
+    }
+}
+
+/// Device and inode, to notice a path replaced between the scan and the cleanup.
+nonisolated struct FileID: Sendable, Hashable {
+    let device: Int32
+    let inode: UInt64
+}
+
+/// An app that must be closed before its files are touched.
+nonisolated struct AppRef: Sendable, Hashable {
+    let name: String
+    var bundleIDs: [String] = []
+    /// Processes without a bundle (the Android emulator…), matched by their kernel name.
+    var processNames: [String] = []
+
+    /// MacDust can ask it to quit: only apps known by their bundle ID.
+    var canQuit: Bool { !bundleIDs.isEmpty }
+}
+
+nonisolated struct Item: Identifiable, Sendable, Hashable {
+    /// Stable across scans, so a selection survives a rescan.
+    let id: String
+    let category: CategoryID
+    var title: String
+    var detail: String
+    var group: String? = nil
+    /// Bytes freed by the cleanup: hard links shared with other folders are left out.
+    var size: Int64
+    var lastUsed: Date? = nil
+    var safety: Safety
+    var action: CleanAction
+    var note: String? = nil
+    var badges: [String] = []
+    var blockedBy: AppRef? = nil
+    /// Folders the action's paths must stay inside (`PathGuard`).
+    var roots: [String] = []
+    /// Identity of each path at scan time.
+    var fingerprints: [String: FileID] = [:]
+    /// Files that must still exist at cleanup time (a project artifact's `package.json`…).
+    var markers: [String] = []
+    /// The size is an upper bound: the command may free less.
+    var sizeIsEstimate = false
+    /// Cleanups run by phase, then in list order: a Docker container (0) goes before its image and volumes.
+    var cleanupPhase = 0
+    /// Where the thing lives on disk, to check it in the Finder: set when a command cleans it (a simulator's folder,
+    /// a Compose project); otherwise the action's own paths are used.
+    var locations: [String] = []
+
+    /// Files and folders the Finder can show for this item.
+    var finderPaths: [String] {
+        if !locations.isEmpty { return locations }
+        switch action {
+        case .remove(let paths), .trash(let paths): return paths
+        case .run, .none: return []
+        }
+    }
+
+    /// Sort keys for tables (optional values do not sort).
+    var groupName: String { group ?? "" }
+    var lastUsedOrder: Date { lastUsed ?? .distantPast }
+    var methodOrder: String { action.methodLabel }
+}
+
+/// A message shown above a category's table, with an optional button.
+nonisolated struct Notice: Sendable, Hashable {
+    enum Action: Sendable, Hashable {
+        case openApp(bundleID: String)
+        case openFullDiskAccess
+    }
+
+    var text: String
+    var actionTitle: String? = nil
+    var action: Action? = nil
+}
+
+nonisolated struct ScanReport: Sendable {
+    var items: [Item] = []
+    var notices: [Notice] = []
+}

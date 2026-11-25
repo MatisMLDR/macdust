@@ -1,0 +1,4879 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "": {
+      "shouldTranslate": false
+    },
+    " and %lld more": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " et %lld autre(s)"
+          }
+        }
+      }
+    },
+    "%@ %@ caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ %@ settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages de %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de %@"
+          }
+        }
+      }
+    },
+    "%@ freed on disk.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ libérés sur le disque."
+          }
+        }
+      }
+    },
+    "%@ is hard-linked from elsewhere and stays on disk.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sont des liens durs vers d'autres dossiers et restent sur le disque."
+          }
+        }
+      }
+    },
+    "%@ language servers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serveurs de langage de %@"
+          }
+        }
+      }
+    },
+    "%@ moved to the Trash: empty it (System category) to free that space too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mis à la Corbeille : vide-la (catégorie Système) pour libérer aussi cette place."
+          }
+        }
+      }
+    },
+    "%@ of %@ used": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sur %@ utilisés"
+          }
+        }
+      }
+    },
+    "%@ of %@ used by dev tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sur %@ pris par les outils de dev"
+          }
+        }
+      }
+    },
+    "%@ offline data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : données hors ligne"
+          }
+        }
+      }
+    },
+    "%@ shared with other images stays.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ partagés avec d'autres images restent."
+          }
+        }
+      }
+    },
+    "%@ was not found: nothing to run.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est introuvable : aucune commande à lancer."
+          }
+        }
+      }
+    },
+    "%@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@: %2$@"
+          }
+        }
+      },
+      "shouldTranslate": false
+    },
+    "%lld Dockerfile frontend(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld frontend(s) Dockerfile"
+          }
+        }
+      }
+    },
+    "%lld Git checkout(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld checkout(s) Git"
+          }
+        }
+      }
+    },
+    "%lld build context(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld contexte(s) de build"
+          }
+        }
+      }
+    },
+    "%lld cache folder(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dossier(s) de cache"
+          }
+        }
+      }
+    },
+    "%lld cache mount(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld montage(s) de cache"
+          }
+        }
+      }
+    },
+    "%lld cleanup(s), %lld failed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld nettoyage(s), %lld en échec"
+          }
+        }
+      }
+    },
+    "%lld container(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld conteneur(s)"
+          }
+        }
+      }
+    },
+    "%lld file(s) shared with another model stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fichier(s) partagé(s) avec un autre modèle restent."
+          }
+        }
+      }
+    },
+    "%lld files deleted · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld fichiers supprimés · %2$@"
+          }
+        }
+      }
+    },
+    "%lld in all, %lld in use": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en tout, %lld utilisé(s)"
+          }
+        }
+      }
+    },
+    "%lld item(s) in the Trash": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld élément(s) dans la Corbeille"
+          }
+        }
+      }
+    },
+    "%lld items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld éléments"
+          }
+        }
+      }
+    },
+    "%lld items in %lld categories": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld éléments dans %lld catégories"
+          }
+        }
+      }
+    },
+    "%lld items · %lld checked (%@)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld éléments · %2$lld cochés (%3$@)"
+          }
+        }
+      }
+    },
+    "%lld layer(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld couche(s)"
+          }
+        }
+      }
+    },
+    "%lld layers kept to speed up docker build. The next build is slower. Cache in use by a running build stays.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld couches gardées pour accélérer docker build. Le prochain build sera plus lent. Le cache utilisé par un build en cours reste."
+          }
+        }
+      }
+    },
+    "%lld local Time Machine snapshot(s) also use space. macOS deletes them when it needs room; to delete them now, run tmutil deletelocalsnapshots / (administrator password).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld snapshot(s) Time Machine locaux occupent aussi de la place. macOS les supprime quand il manque d'espace ; pour les supprimer maintenant, lance tmutil deletelocalsnapshots / (mot de passe administrateur)."
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sélectionné(s)"
+          }
+        }
+      }
+    },
+    "%lld session(s) in %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld session(s) dans %@"
+          }
+        }
+      }
+    },
+    "%lld session(s) older than %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld session(s) de plus de %lld jours"
+          }
+        }
+      }
+    },
+    ".NET / Unity build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build .NET / Unity"
+          }
+        }
+      }
+    },
+    ".NET build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build .NET"
+          }
+        }
+      }
+    },
+    "A Go version installed with golang.org/dl. Installed again with go install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une version de Go installée avec golang.org/dl. Réinstallée avec go install."
+          }
+        }
+      }
+    },
+    "A Ruby installed by ruby-install. Its gems go with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un Ruby installé par ruby-install. Ses gems partent avec lui."
+          }
+        }
+      }
+    },
+    "A Swift toolchain from swift.org or swiftly. Xcode keeps its own.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une toolchain Swift de swift.org ou swiftly. Xcode garde la sienne."
+          }
+        }
+      }
+    },
+    "A backup made by the Finder. It may be the only copy of that device's data if it is not in iCloud. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sauvegarde faite par le Finder. C'est peut-être la seule copie des données de cet appareil s'il n'est pas sauvegardé dans iCloud. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "A cache folder: its app rebuilds it. Check the name before deleting.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dossier de cache : son app le recrée. Vérifie le nom avant de supprimer."
+          }
+        }
+      }
+    },
+    "A downloaded installer or disk image. Check that it is not the only copy of something you need. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un installeur ou une image disque téléchargés. Vérifie que ce n'est pas la seule copie de quelque chose dont tu as besoin. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "A model file kept by an app. The app downloads it again, or stops working without it. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier de modèle gardé par une app. L'app le retélécharge, ou ne fonctionne plus sans lui. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "A project is untouched after %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un projet est délaissé au bout de %lld jours"
+          }
+        }
+      }
+    },
+    "A project or an IDE set to this JDK has to pick another one, or download it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un projet ou un IDE réglé sur ce JDK devra en choisir un autre, ou le retélécharger."
+          }
+        }
+      }
+    },
+    "A simslim simulator: another session may be using it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un simulateur simslim : une autre session s'en sert peut-être."
+          }
+        }
+      }
+    },
+    "A virtual machine with everything installed in it. Deleted for good with its tool.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une machine virtuelle avec tout ce qui y est installé. Supprimée définitivement avec son outil."
+          }
+        }
+      }
+    },
+    "A virtual machine. Delete it from its app, which also frees its snapshots.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une machine virtuelle. Supprime-la depuis son app, qui libère aussi ses snapshots."
+          }
+        }
+      }
+    },
+    "AI models": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles IA"
+          }
+        }
+      }
+    },
+    "AI tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils IA"
+          }
+        }
+      }
+    },
+    "About %@ will be freed. Read what follows before going on.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environ %@ seront libérés. Lis ce qui suit avant de continuer."
+          }
+        }
+      }
+    },
+    "Add Folder…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un dossier…"
+          }
+        }
+      }
+    },
+    "Add your project folders in Settings to find their builds and node_modules.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute tes dossiers de projets dans les Réglages pour trouver leurs builds et leurs node_modules."
+          }
+        }
+      }
+    },
+    "Ages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancienneté"
+          }
+        }
+      }
+    },
+    "All groups": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les groupes"
+          }
+        }
+      }
+    },
+    "Analysis": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyse"
+          }
+        }
+      }
+    },
+    "Analyze Everything": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout analyser"
+          }
+        }
+      }
+    },
+    "Analyze everything again (⌘R)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout analyser à nouveau (⌘R)"
+          }
+        }
+      }
+    },
+    "Analyzed %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysé %@"
+          }
+        }
+      }
+    },
+    "Analyzing your Mac…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyse de ton Mac…"
+          }
+        }
+      }
+    },
+    "Analyzing…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyse…"
+          }
+        }
+      }
+    },
+    "Android": {
+      "shouldTranslate": false
+    },
+    "Android Studio %@ caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches d'Android Studio %@"
+          }
+        }
+      }
+    },
+    "Android Studio %@ settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages d'Android Studio %@"
+          }
+        }
+      }
+    },
+    "Android Studio caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches d'Android Studio"
+          }
+        }
+      }
+    },
+    "Android cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Android"
+          }
+        }
+      }
+    },
+    "Android emulator": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Émulateur Android"
+          }
+        }
+      }
+    },
+    "Android native build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build natif Android"
+          }
+        }
+      }
+    },
+    "Android source code shown by Android Studio. Downloaded again from the SDK Manager.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code source d'Android affiché par Android Studio. Retéléchargé depuis le SDK Manager."
+          }
+        }
+      }
+    },
+    "Angular cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Angular"
+          }
+        }
+      }
+    },
+    "Anonymous": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonyme"
+          }
+        }
+      }
+    },
+    "Anonymous volume %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume anonyme %@"
+          }
+        }
+      }
+    },
+    "App caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches d'apps"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps"
+          }
+        }
+      }
+    },
+    "Archives": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives"
+          }
+        }
+      }
+    },
+    "Archives kept after installing Node versions.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives gardées après l'installation des versions de Node."
+          }
+        }
+      }
+    },
+    "Archives kept after installing tools.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives gardées après l'installation des outils."
+          }
+        }
+      }
+    },
+    "Archives left after installing toolchains.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives laissées après l'installation des toolchains."
+          }
+        }
+      }
+    },
+    "Archives left after installing tools.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives laissées après l'installation des outils."
+          }
+        }
+      }
+    },
+    "Automatic (macOS)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique (macOS)"
+          }
+        }
+      }
+    },
+    "Build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build"
+          }
+        }
+      }
+    },
+    "Build cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de build"
+          }
+        }
+      }
+    },
+    "Build output": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortie de build"
+          }
+        }
+      }
+    },
+    "Build output: may hold files you shipped (DMG, zip…). Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortie de build : peut contenir des fichiers que tu as livrés (DMG, zip…). Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Build tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build tools"
+          }
+        }
+      }
+    },
+    "By group": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par groupe"
+          }
+        }
+      }
+    },
+    "CPU %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %@"
+          }
+        }
+      }
+    },
+    "Caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches"
+          }
+        }
+      }
+    },
+    "Caches of Homebrew, npm, pnpm, Yarn, pip, uv, Poetry, conda, CocoaPods, SwiftPM, Go, Cargo…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de Homebrew, npm, pnpm, Yarn, pip, uv, Poetry, conda, CocoaPods, SwiftPM, Go, Cargo…"
+          }
+        }
+      }
+    },
+    "Caches of browsers, editors, Electron apps and other apps, and data of removed apps.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches des navigateurs, des éditeurs, des apps Electron et d'autres apps, et données des apps supprimées."
+          }
+        }
+      }
+    },
+    "Caches, shell snapshots and debug logs, rebuilt by Claude Code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches, instantanés du shell et logs de débogage, recréés par Claude Code."
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        }
+      }
+    },
+    "Cargo registry": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registre Cargo"
+          }
+        }
+      }
+    },
+    "Caution": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prudence"
+          }
+        }
+      }
+    },
+    "Check": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À vérifier"
+          }
+        }
+      }
+    },
+    "Check again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier à nouveau"
+          }
+        }
+      }
+    },
+    "Chrome on-device model": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle local de Chrome"
+          }
+        }
+      }
+    },
+    "Chunks kept by the Xet downloader. Models already downloaded stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morceaux gardés par le téléchargeur Xet. Les modèles déjà téléchargés restent."
+          }
+        }
+      }
+    },
+    "Claude Code and Codex caches, old transcripts, sessions and versions, for every config folder.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de Claude Code et Codex, anciens transcripts, sessions et versions, pour chaque dossier de config."
+          }
+        }
+      }
+    },
+    "Claude Code caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de Claude Code"
+          }
+        }
+      }
+    },
+    "Claude Code transcripts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripts de Claude Code"
+          }
+        }
+      }
+    },
+    "Claude Code's own data: MacDust leaves it alone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données propres à Claude Code : MacDust n'y touche pas."
+          }
+        }
+      }
+    },
+    "Clean": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyer"
+          }
+        }
+      }
+    },
+    "Clean %lld item(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyer %lld élément(s)"
+          }
+        }
+      }
+    },
+    "Clean this item too": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyer aussi cet élément"
+          }
+        }
+      }
+    },
+    "Cleaning…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage…"
+          }
+        }
+      }
+    },
+    "Click the bubble to check or uncheck the whole group. Each project has its own line in the list.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique sur la bulle pour cocher ou décocher tout le groupe. Chaque projet a sa propre ligne dans la liste."
+          }
+        }
+      }
+    },
+    "Close %@ first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferme d'abord %@."
+          }
+        }
+      }
+    },
+    "Close these apps first": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitte d'abord ces apps"
+          }
+        }
+      }
+    },
+    "CocoaPods repo %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépôt CocoaPods %@"
+          }
+        }
+      }
+    },
+    "Codex cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de Codex"
+          }
+        }
+      }
+    },
+    "Codex generated images": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images générées par Codex"
+          }
+        }
+      }
+    },
+    "Codex logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs de Codex"
+          }
+        }
+      }
+    },
+    "Codex runtimes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtimes de Codex"
+          }
+        }
+      }
+    },
+    "Codex sessions older than %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessions Codex de plus de %lld jours"
+          }
+        }
+      }
+    },
+    "Codex's own data: MacDust leaves it alone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données propres à Codex : MacDust n'y touche pas."
+          }
+        }
+      }
+    },
+    "Command line processes over 50 MB": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processus en ligne de commande de plus de 50 Mo"
+          }
+        }
+      }
+    },
+    "Command-line tools": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils en ligne de commande"
+          }
+        }
+      }
+    },
+    "Commands run": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commandes lancées"
+          }
+        }
+      }
+    },
+    "Compilation cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de compilation"
+          }
+        }
+      }
+    },
+    "Compiles Metal shaders (.metal files). An app that has some cannot build until it is downloaded again (Xcode > Settings > Components, or xcodebuild -downloadComponent metaltoolchain).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compile les shaders Metal (fichiers .metal). Une app qui en contient ne compile plus tant qu'il n'est pas retéléchargé (Xcode > Réglages > Composants, ou xcodebuild -downloadComponent metaltoolchain)."
+          }
+        }
+      }
+    },
+    "Components": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Composants"
+          }
+        }
+      }
+    },
+    "Compose: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose : %@"
+          }
+        }
+      }
+    },
+    "Containers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneurs"
+          }
+        }
+      }
+    },
+    "Containers & VMs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneurs et VM"
+          }
+        }
+      }
+    },
+    "Containers of removed apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneurs d'apps supprimées"
+          }
+        }
+      }
+    },
+    "Copies of simulators made by parallel testing. Xcode makes them again at the next parallel test run.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies de simulateurs faites par les tests parallèles. Xcode les refait au prochain lancement de tests parallèles."
+          }
+        }
+      }
+    },
+    "CoreSimulator caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de CoreSimulator"
+          }
+        }
+      }
+    },
+    "Crash and hang reports already sent or no longer needed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapports de plantage et de blocage déjà envoyés ou devenus inutiles."
+          }
+        }
+      }
+    },
+    "Crash reports": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapports de plantage"
+          }
+        }
+      }
+    },
+    "DaVinci Resolve render cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de rendu de DaVinci Resolve"
+          }
+        }
+      }
+    },
+    "Dart / Flutter pub": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dart / Flutter pub"
+          }
+        }
+      }
+    },
+    "Dart analysis cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache d'analyse Dart"
+          }
+        }
+      }
+    },
+    "Data of an app that is no longer installed, or that sits on a disk that is not connected. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données d'une app qui n'est plus installée, ou qui se trouve sur un disque non branché. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Deleted for good": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimés définitivement"
+          }
+        }
+      }
+    },
+    "Deletes the emulator and its data.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime l'émulateur et ses données."
+          }
+        }
+      }
+    },
+    "Deletes the simulator with its apps and data. Recreate it in Xcode > Devices if needed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime le simulateur avec ses apps et ses données. Recrée-le dans Xcode > Devices au besoin."
+          }
+        }
+      }
+    },
+    "DerivedData, device support files, archives and Xcode caches.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DerivedData, fichiers de support des appareils, archives et caches de Xcode."
+          }
+        }
+      }
+    },
+    "Deselect all: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout désélectionner : %@"
+          }
+        }
+      }
+    },
+    "Deselect safe items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désélectionner les éléments sûrs"
+          }
+        }
+      }
+    },
+    "Dev tools use %@ of RAM": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les outils de dev prennent %@ de RAM"
+          }
+        }
+      }
+    },
+    "Developer disk images": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images disque développeur"
+          }
+        }
+      }
+    },
+    "Device backups": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegardes d'appareils"
+          }
+        }
+      }
+    },
+    "Device software": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logiciels d'appareils"
+          }
+        }
+      }
+    },
+    "Device support": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support des appareils"
+          }
+        }
+      }
+    },
+    "Device support component": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Composant de support des appareils"
+          }
+        }
+      }
+    },
+    "DiffusionBee data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données de DiffusionBee"
+          }
+        }
+      }
+    },
+    "Disk images kept after creating machines. Downloaded again for a new one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images disque gardées après la création des machines. Retéléchargées pour une nouvelle."
+          }
+        }
+      }
+    },
+    "Docker Desktop disk image": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image disque de Docker Desktop"
+          }
+        }
+      }
+    },
+    "Docker Desktop quits and stops every container.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker Desktop quitte et arrête tous les conteneurs."
+          }
+        }
+      }
+    },
+    "Docker Desktop, OrbStack, Colima, UTM…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker Desktop, OrbStack, Colima, UTM…"
+          }
+        }
+      }
+    },
+    "Docker containers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneurs Docker"
+          }
+        }
+      }
+    },
+    "Docker counts %lld container(s) using it: the removal fails while they exist.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker compte %lld conteneur(s) qui l'utilisent : la suppression échoue tant qu'ils existent."
+          }
+        }
+      }
+    },
+    "Docker images, containers, volumes and build cache, and the virtual machines of Lima, Colima, Podman and Tart.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images, conteneurs, volumes et cache de build Docker, et les machines virtuelles de Lima, Colima, Podman et Tart."
+          }
+        }
+      }
+    },
+    "Docker is not running: start it to see its images, containers and volumes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker n'est pas lancé : démarre-le pour voir ses images, conteneurs et volumes."
+          }
+        }
+      }
+    },
+    "Documentation cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de la documentation"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminé"
+          }
+        }
+      }
+    },
+    "Downloaded again by Codex when it needs them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargés par Codex quand il en a besoin."
+          }
+        }
+      }
+    },
+    "Downloaded again by llama.cpp when a command names it. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par llama.cpp quand une commande le demande. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again by the Finder when a device needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par le Finder quand un appareil en a besoin."
+          }
+        }
+      }
+    },
+    "Downloaded again by the app or script that uses it (Parakeet, MLX, transformers…). Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par l'app ou le script qui s'en sert (Parakeet, MLX, transformers…). Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again by the next Kotlin Multiplatform build that needs this version.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par le prochain build Kotlin Multiplatform qui a besoin de cette version."
+          }
+        }
+      }
+    },
+    "Downloaded again by the next build. Stop running builds first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé au prochain build. Arrête d'abord les builds en cours."
+          }
+        }
+      }
+    },
+    "Downloaded again by the next npm install of Puppeteer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargés au prochain npm install de Puppeteer."
+          }
+        }
+      }
+    },
+    "Downloaded again by the next npm install of this Cypress version.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par le prochain npm install de cette version de Cypress."
+          }
+        }
+      }
+    },
+    "Downloaded again by the next pod install that needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par le prochain pod install qui en a besoin."
+          }
+        }
+      }
+    },
+    "Downloaded again by the script that loads them. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargés par le script qui les charge. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again by the wrapper of a project that uses this version.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par le wrapper d'un projet qui utilise cette version."
+          }
+        }
+      }
+    },
+    "Downloaded again by whisper. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé par whisper. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again from Draw Things. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé depuis Draw Things. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again from GPT4All. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé depuis GPT4All. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again from LM Studio. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé depuis LM Studio. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Downloaded again from the SDK Manager if a device needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargée depuis le SDK Manager si un appareil en a besoin."
+          }
+        }
+      }
+    },
+    "Downloaded again from the SDK Manager, or by Gradle, when a project needs this version.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé depuis le SDK Manager, ou par Gradle, quand un projet a besoin de cette version."
+          }
+        }
+      }
+    },
+    "Downloaded again when a project needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargé quand un projet en a besoin."
+          }
+        }
+      }
+    },
+    "Downloaded by Claude Code's updater. The version in use, the newest and the ones still running stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargées par la mise à jour de Claude Code. La version utilisée, la plus récente et celles encore lancées restent."
+          }
+        }
+      }
+    },
+    "Downloaded models: Hugging Face, Ollama, LM Studio, Whisper, FluidAudio, llama.cpp, Chrome…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles téléchargés : Hugging Face, Ollama, LM Studio, Whisper, FluidAudio, llama.cpp, Chrome…"
+          }
+        }
+      }
+    },
+    "Editor extensions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions d'éditeurs"
+          }
+        }
+      }
+    },
+    "Electron downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements d'Electron"
+          }
+        }
+      }
+    },
+    "Empties the Trash for good. What MacDust moved there is in it too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vide la Corbeille pour de bon. Ce que MacDust y a mis s'y trouve aussi."
+          }
+        }
+      }
+    },
+    "Emulator snapshots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapshots d'émulateur"
+          }
+        }
+      }
+    },
+    "Encrypted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiffrée"
+          }
+        }
+      }
+    },
+    "Engine versions replaced by an update. LM Studio downloads a runtime again if you pick it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versions de moteurs remplacées par une mise à jour. LM Studio retélécharge un runtime si tu le choisis."
+          }
+        }
+      }
+    },
+    "Everything shown": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce qui est affiché"
+          }
+        }
+      }
+    },
+    "Exported products": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Produits exportés"
+          }
+        }
+      }
+    },
+    "Extras": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extras"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec"
+          }
+        }
+      }
+    },
+    "Finishing the folder being deleted, then stopping.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin de la suppression du dossier en cours, puis arrêt."
+          }
+        }
+      }
+    },
+    "Flutter SDK cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache du SDK Flutter"
+          }
+        }
+      }
+    },
+    "Force": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forcer"
+          }
+        }
+      }
+    },
+    "Freed with MacDust": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libéré avec MacDust"
+          }
+        }
+      }
+    },
+    "Full Disk Access": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accès complet au disque"
+          }
+        }
+      }
+    },
+    "Full Disk Access is off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'accès complet au disque est désactivé"
+          }
+        }
+      }
+    },
+    "Gemini Nano, behind Chrome's built-in AI features. Chrome downloads it again while they are on. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini Nano, derrière les fonctions d'IA intégrées de Chrome. Chrome le retélécharge tant qu'elles sont activées. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Gems installed in the project. Reinstalled by bundle install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gems installées dans le projet. Réinstallées par bundle install."
+          }
+        }
+      }
+    },
+    "Go build cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de build Go"
+          }
+        }
+      }
+    },
+    "Go modules": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules Go"
+          }
+        }
+      }
+    },
+    "Gradle caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de Gradle"
+          }
+        }
+      }
+    },
+    "Gradle daemon logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs des daemons Gradle"
+          }
+        }
+      }
+    },
+    "Granted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accordé"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique"
+          }
+        }
+      }
+    },
+    "Holds every image, container and volume. Prune them above: the file then shrinks.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contient toutes les images, tous les conteneurs et volumes. Nettoie-les plus haut : le fichier rétrécit ensuite."
+          }
+        }
+      }
+    },
+    "Holds the dSYMs needed to read crash reports of that build. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contient les dSYM nécessaires pour lire les rapports de plantage de ce build. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Hook environments, recreated at the next commit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnements des hooks, recréés au prochain commit."
+          }
+        }
+      }
+    },
+    "Hugging Face download cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de téléchargement de Hugging Face"
+          }
+        }
+      }
+    },
+    "Hugging Face files no model uses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers Hugging Face qu'aucun modèle n'utilise"
+          }
+        }
+      }
+    },
+    "I understand that %lld item(s) marked Caution may hold data that cannot be rebuilt.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je comprends que %lld élément(s) marqué(s) Prudence peuvent contenir des données impossibles à recréer."
+          }
+        }
+      }
+    },
+    "Images": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images"
+          }
+        }
+      }
+    },
+    "Images made in Codex sessions. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images créées dans les sessions Codex. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Images no container uses. Pulled again by the next docker run.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images qu'aucun conteneur n'utilise. Retéléchargées au prochain docker run."
+          }
+        }
+      }
+    },
+    "Images pulled from registries. Downloaded again by tart clone or tart pull; a VM run straight from an image needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images récupérées depuis des registres. Retéléchargées par tart clone ou tart pull ; une VM lancée directement depuis une image en a besoin."
+          }
+        }
+      }
+    },
+    "Imported assets, rebuilt by Godot.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assets importés, recréés par Godot."
+          }
+        }
+      }
+    },
+    "Imported assets, rebuilt by Unity: the next opening of the project takes a while.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assets importés, recréés par Unity : la prochaine ouverture du projet prendra du temps."
+          }
+        }
+      }
+    },
+    "In use": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé"
+          }
+        }
+      }
+    },
+    "Index": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index"
+          }
+        }
+      }
+    },
+    "Indexes and caches, rebuilt at the next start: the IDE indexes your projects again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index et caches, recréés au prochain lancement : l'IDE réindexe tes projets."
+          }
+        }
+      }
+    },
+    "Indexes and caches, rebuilt by Android Studio at its next start.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index et caches, recréés par Android Studio à son prochain lancement."
+          }
+        }
+      }
+    },
+    "Installed by uv. Virtual environments made with it stop working until uv sync.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé par uv. Les environnements virtuels créés avec ne fonctionnent plus jusqu'au prochain uv sync."
+          }
+        }
+      }
+    },
+    "Installed formulae and casks stay. Measured with brew cleanup -n.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les formules et casks installés restent. Mesuré avec brew cleanup -n."
+          }
+        }
+      }
+    },
+    "Installed only as dependencies of formulae that are gone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installées seulement comme dépendances de formules qui ne sont plus là."
+          }
+        }
+      }
+    },
+    "Installers & backups": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installeurs et sauvegardes"
+          }
+        }
+      }
+    },
+    "Installers in Downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installeurs dans Téléchargements"
+          }
+        }
+      }
+    },
+    "Installers in Downloads and iPhone backups are listed only with Full Disk Access.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les installeurs de Téléchargements et les sauvegardes d'iPhone ne sont listés qu'avec l'accès complet au disque."
+          }
+        }
+      }
+    },
+    "Installers in Downloads, iPhone and iPad backups, and device software updates.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installeurs dans Téléchargements, sauvegardes d'iPhone et d'iPad, et mises à jour logicielles des appareils."
+          }
+        }
+      }
+    },
+    "Interface Builder cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache d'Interface Builder"
+          }
+        }
+      }
+    },
+    "Interrupted: part of it may already be cleaned. Clean it again to finish.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompu : une partie est peut-être déjà nettoyée. Relancez le nettoyage pour finir."
+          }
+        }
+      }
+    },
+    "Item %lld of %lld · %@ freed on disk so far": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Élément %1$lld sur %2$lld · %3$@ libérés sur le disque pour l'instant"
+          }
+        }
+      }
+    },
+    "JavaScript cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache JavaScript"
+          }
+        }
+      }
+    },
+    "Kotlin daemon logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs du daemon Kotlin"
+          }
+        }
+      }
+    },
+    "Kotlin/Native cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de Kotlin/Native"
+          }
+        }
+      }
+    },
+    "Kotlin/Native dependencies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépendances de Kotlin/Native"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue"
+          }
+        }
+      }
+    },
+    "Language servers and runtimes the app downloads again when a file needs them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serveurs de langage et runtimes que l'app retélécharge quand un fichier en a besoin."
+          }
+        }
+      }
+    },
+    "Layers kept to speed up docker build. The next build is slower.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couches gardées pour accélérer docker build. Le prochain build sera plus lent."
+          }
+        }
+      }
+    },
+    "Leave this item out": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas nettoyer cet élément"
+          }
+        }
+      }
+    },
+    "Left behind by deleted or updated models: no snapshot links to them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laissés par des modèles supprimés ou mis à jour : aucun snapshot n'y renvoie."
+          }
+        }
+      }
+    },
+    "Left by interrupted SDK Manager downloads.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laissés par des téléchargements interrompus du SDK Manager."
+          }
+        }
+      }
+    },
+    "Legacy support repositories": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens dépôts de support"
+          }
+        }
+      }
+    },
+    "Lima downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de Lima"
+          }
+        }
+      }
+    },
+    "Local state of Cloudflare's dev server (D1, KV, R2 data). Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État local du serveur de dev de Cloudflare (données D1, KV, R2). Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Log database. Close Codex first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base de logs. Quitte d'abord Codex."
+          }
+        }
+      }
+    },
+    "Log files of your apps. MacDust's own log stays.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers de log de tes apps. Le log de MacDust reste."
+          }
+        }
+      }
+    },
+    "Logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs"
+          }
+        }
+      }
+    },
+    "Logs of the Kotlin compiler daemon.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs du daemon du compilateur Kotlin."
+          }
+        }
+      }
+    },
+    "MacDust": {
+      "shouldTranslate": false
+    },
+    "MacDust restarts to use the new language.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacDust redémarre pour utiliser la nouvelle langue."
+          }
+        }
+      }
+    },
+    "Made by simslim for one app: another session may be using it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créé par simslim pour une app : une autre session s'en sert peut-être."
+          }
+        }
+      }
+    },
+    "Manually": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuelle"
+          }
+        }
+      }
+    },
+    "May hold a database or uploads. Deleted for good.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut contenir une base de données ou des fichiers envoyés. Supprimé définitivement."
+          }
+        }
+      }
+    },
+    "May hold data that cannot be rebuilt.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut contenir des données impossibles à recréer."
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire"
+          }
+        }
+      }
+    },
+    "Metal toolchain": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toolchain Metal"
+          }
+        }
+      }
+    },
+    "Models, and the images made with them. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles, et les images faites avec. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Module cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache des modules"
+          }
+        }
+      }
+    },
+    "Most recent": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le plus récent"
+          }
+        }
+      }
+    },
+    "Mounted on a device to run and debug apps. Xcode downloads them again when a device connects (devicectl manage ddis update).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montées sur un appareil pour lancer et déboguer les apps. Xcode les retélécharge quand un appareil se connecte (devicectl manage ddis update)."
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à la Corbeille"
+          }
+        }
+      }
+    },
+    "Moved to the Trash": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis à la Corbeille"
+          }
+        }
+      }
+    },
+    "Music downloaded for offline listening, and the streaming cache.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musique téléchargée pour l'écoute hors ligne, et cache de streaming."
+          }
+        }
+      }
+    },
+    "NDK (ndk-bundle)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NDK (ndk-bundle)"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom"
+          }
+        }
+      }
+    },
+    "Needed only to measure the Trash, Docker Desktop's disk image and sandboxed apps.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utile seulement pour mesurer la Corbeille, l'image disque de Docker Desktop et les apps en bac à sable."
+          }
+        }
+      }
+    },
+    "Needed to build a project whose compileSdk is this level: Gradle downloads it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessaire pour compiler un projet dont le compileSdk est ce niveau : Gradle le retélécharge."
+          }
+        }
+      }
+    },
+    "Never touch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne jamais toucher"
+          }
+        }
+      }
+    },
+    "No match": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat"
+          }
+        }
+      }
+    },
+    "No simulator is running.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun simulateur n'est lancé."
+          }
+        }
+      }
+    },
+    "No simulator uses it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun simulateur ne l'utilise."
+          }
+        }
+      }
+    },
+    "Node dependencies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépendances Node"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune"
+          }
+        }
+      }
+    },
+    "Not FVM's global version. A project pinned to it installs it again with fvm install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version globale de FVM. Un projet qui l'utilise la réinstalle avec fvm install."
+          }
+        }
+      }
+    },
+    "Not SDKMAN's current version. Installed again with sdk install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version courante de SDKMAN. Réinstallée avec sdk install."
+          }
+        }
+      }
+    },
+    "Not Volta's default Node. A project pinned to it downloads it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas le Node par défaut de Volta. Un projet qui l'épingle le retélécharge."
+          }
+        }
+      }
+    },
+    "Not a global version of %@. A project that pins it installs it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas une version globale de %@. Un projet qui l'épingle la réinstalle."
+          }
+        }
+      }
+    },
+    "Not cleaned": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non nettoyé"
+          }
+        }
+      }
+    },
+    "Not fnm's default version. Its global packages go with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version par défaut de fnm. Ses paquets globaux partent avec elle."
+          }
+        }
+      }
+    },
+    "Not granted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non accordé"
+          }
+        }
+      }
+    },
+    "Not installed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas installé"
+          }
+        }
+      }
+    },
+    "Not nvm's default version. Its global packages go with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version par défaut de nvm. Ses paquets globaux partent avec elle."
+          }
+        }
+      }
+    },
+    "Not pyenv's global version. Virtual environments made with it stop working.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version globale de pyenv. Les environnements virtuels créés avec ne fonctionnent plus."
+          }
+        }
+      }
+    },
+    "Not rbenv's global version. Its gems go with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la version globale de rbenv. Ses gems partent avec elle."
+          }
+        }
+      }
+    },
+    "Not rustup's default toolchain or a folder override. Installed again with rustup toolchain install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas la toolchain par défaut de rustup ni celle d'un dossier. Réinstallée avec rustup toolchain install."
+          }
+        }
+      }
+    },
+    "Not rvm's default Ruby. Its gems go with it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas le Ruby par défaut de rvm. Ses gems partent avec lui."
+          }
+        }
+      }
+    },
+    "Not started: left untouched.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas commencé : laissé intact."
+          }
+        }
+      }
+    },
+    "Not the Xcode in use. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas le Xcode utilisé. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Nothing cleaned yet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'a encore été nettoyé"
+          }
+        }
+      }
+    },
+    "Nothing is checked. Check an item to clean it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'est coché. Coche un élément pour le nettoyer."
+          }
+        }
+      }
+    },
+    "Nothing to clean here": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à nettoyer ici"
+          }
+        }
+      }
+    },
+    "Nothing to free.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à libérer."
+          }
+        }
+      }
+    },
+    "Offer transcripts older than %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposer les transcripts de plus de %lld jours"
+          }
+        }
+      }
+    },
+    "Old %@ extensions (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes extensions de %1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "Old Android Studio versions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions d'Android Studio"
+          }
+        }
+      }
+    },
+    "Old Claude Code versions (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions de Claude Code (%lld)"
+          }
+        }
+      }
+    },
+    "Old JetBrains versions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions JetBrains"
+          }
+        }
+      }
+    },
+    "Old LM Studio runtimes (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens runtimes de LM Studio (%lld)"
+          }
+        }
+      }
+    },
+    "Old conversations: claude --resume can no longer reopen them. Memory files stay. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes conversations : claude --resume ne pourra plus les rouvrir. Les fichiers de mémoire restent. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Old conversations: they can no longer be resumed. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes conversations : elles ne pourront plus être reprises. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Old npm debug logs.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens logs de débogage de npm."
+          }
+        }
+      }
+    },
+    "Old offline copies of the support libraries. Gradle downloads them from Google's Maven repository now.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes copies hors ligne des bibliothèques de support. Gradle les télécharge maintenant depuis le dépôt Maven de Google."
+          }
+        }
+      }
+    },
+    "Old version": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancienne version"
+          }
+        }
+      }
+    },
+    "Old versions of Node, Python, Ruby, Rust, Java, Flutter and Swift installed side by side.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions de Node, Python, Ruby, Rust, Java, Flutter et Swift installées côte à côte."
+          }
+        }
+      }
+    },
+    "Old versions, downloads and logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions, téléchargements et logs"
+          }
+        }
+      }
+    },
+    "Older versions and removed extensions the editor no longer lists. Installed extensions stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes versions et extensions retirées que l'éditeur ne liste plus. Les extensions installées restent."
+          }
+        }
+      }
+    },
+    "Oldest first": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus anciens d'abord"
+          }
+        }
+      }
+    },
+    "Only projects untouched for %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement les projets délaissés depuis %lld jours"
+          }
+        }
+      }
+    },
+    "Open Full Disk Access": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir l'accès complet au disque"
+          }
+        }
+      }
+    },
+    "Open Privacy Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les réglages de confidentialité"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les Réglages"
+          }
+        }
+      }
+    },
+    "Optional. It lets MacDust measure the Trash, Docker Desktop's disk and sandboxed apps (Telegram, WhatsApp). Without it, those are skipped.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Facultatif. Il permet à MacDust de mesurer la Corbeille, le disque de Docker Desktop et les apps en bac à sable (Telegram, WhatsApp). Sans lui, ils sont ignorés."
+          }
+        }
+      }
+    },
+    "OrbStack disk image": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image disque d'OrbStack"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre"
+          }
+        }
+      }
+    },
+    "Other Xcode copies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres copies de Xcode"
+          }
+        }
+      }
+    },
+    "Other caches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres caches"
+          }
+        }
+      }
+    },
+    "Other caches (~/.cache)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres caches (~/.cache)"
+          }
+        }
+      }
+    },
+    "Other items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres éléments"
+          }
+        }
+      }
+    },
+    "Outdated": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obsolète"
+          }
+        }
+      }
+    },
+    "Overview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue d'ensemble"
+          }
+        }
+      }
+    },
+    "Package managers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionnaires de paquets"
+          }
+        }
+      }
+    },
+    "Packages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquets"
+          }
+        }
+      }
+    },
+    "Packages kept after installing them. conda clean leaves the ones your environments use.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquets gardés après leur installation. conda clean laisse ceux que tes environnements utilisent."
+          }
+        }
+      }
+    },
+    "Pipenv environments": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnements Pipenv"
+          }
+        }
+      }
+    },
+    "Platforms": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plateformes"
+          }
+        }
+      }
+    },
+    "Playground devices": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appareils des playgrounds"
+          }
+        }
+      }
+    },
+    "Poetry environments": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnements Poetry"
+          }
+        }
+      }
+    },
+    "Precompiled SDK modules": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules SDK précompilés"
+          }
+        }
+      }
+    },
+    "Prisma engines": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteurs Prisma"
+          }
+        }
+      }
+    },
+    "Project folders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossiers de projets"
+          }
+        }
+      }
+    },
+    "Project gone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projet disparu"
+          }
+        }
+      }
+    },
+    "Projects": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projets"
+          }
+        }
+      }
+    },
+    "Providers and modules downloaded again by terraform init.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Providers et modules retéléchargés par terraform init."
+          }
+        }
+      }
+    },
+    "Providers downloaded again by terraform init.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Providers retéléchargés par terraform init."
+          }
+        }
+      }
+    },
+    "Prune removes only packages no project uses. Packages linked from a project stay on disk.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le prune ne retire que les paquets qu'aucun projet n'utilise. Les paquets liés depuis un projet restent sur le disque."
+          }
+        }
+      }
+    },
+    "Pulled again by the next docker run or docker compose up.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retéléchargée par le prochain docker run ou docker compose up."
+          }
+        }
+      }
+    },
+    "Puppeteer browsers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigateurs de Puppeteer"
+          }
+        }
+      }
+    },
+    "PyTorch Hub models": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles PyTorch Hub"
+          }
+        }
+      }
+    },
+    "Python cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Python"
+          }
+        }
+      }
+    },
+    "Python environment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnement Python"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter"
+          }
+        }
+      }
+    },
+    "Quit %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter %@"
+          }
+        }
+      }
+    },
+    "Quit %@ first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitte d'abord %@."
+          }
+        }
+      }
+    },
+    "Quit Docker": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter Docker"
+          }
+        }
+      }
+    },
+    "Rebuilt automatically when needed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé automatiquement au besoin."
+          }
+        }
+      }
+    },
+    "Rebuilt by Codex.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé par Codex."
+          }
+        }
+      }
+    },
+    "Rebuilt by Xcode when needed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé par Xcode au besoin."
+          }
+        }
+      }
+    },
+    "Rebuilt by carthage build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé par carthage build."
+          }
+        }
+      }
+    },
+    "Rebuilt by the Dart analysis server when an editor opens a project.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé par le serveur d'analyse Dart quand un éditeur ouvre un projet."
+          }
+        }
+      }
+    },
+    "Rebuilt by the app. Close it first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé par l'app. Quitte-la d'abord."
+          }
+        }
+      }
+    },
+    "Rebuilt by the next build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé au prochain build."
+          }
+        }
+      }
+    },
+    "Rebuilt by the next go build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé au prochain go build."
+          }
+        }
+      }
+    },
+    "Rebuilt, but it costs a reinstall, a download or a long build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé, mais au prix d'une réinstallation, d'un téléchargement ou d'un long build."
+          }
+        }
+      }
+    },
+    "Recreated with uv sync or pip install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé avec uv sync ou pip install."
+          }
+        }
+      }
+    },
+    "Reinstalled by composer install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstallé par composer install."
+          }
+        }
+      }
+    },
+    "Reinstalled by mix deps.get.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstallé par mix deps.get."
+          }
+        }
+      }
+    },
+    "Reinstalled by npm, pnpm, yarn or bun install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstallé par npm, pnpm, yarn ou bun install."
+          }
+        }
+      }
+    },
+    "Reinstalled by pod install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstallé par pod install."
+          }
+        }
+      }
+    },
+    "Reinstalled with npx playwright install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstallé avec npx playwright install."
+          }
+        }
+      }
+    },
+    "Removed with ollama rm (Ollama must be running). Layers shared with another model stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé avec ollama rm (Ollama doit tourner). Les couches partagées avec un autre modèle restent."
+          }
+        }
+      }
+    },
+    "Removes every stopped container and what was written inside it. Running containers stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime tous les conteneurs arrêtés et ce qui a été écrit dedans. Les conteneurs lancés restent."
+          }
+        }
+      }
+    },
+    "Render cache, rebuilt when the timeline plays.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de rendu, recréé à la lecture de la timeline."
+          }
+        }
+      }
+    },
+    "Restart MacDust": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarrer MacDust"
+          }
+        }
+      }
+    },
+    "Review and clean…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier et nettoyer…"
+          }
+        }
+      }
+    },
+    "Running": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancé"
+          }
+        }
+      }
+    },
+    "Running for %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours depuis %@"
+          }
+        }
+      }
+    },
+    "Running now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours"
+          }
+        }
+      }
+    },
+    "Running: stop it first, in Docker Desktop or with docker stop.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancé : arrête-le d'abord, dans Docker Desktop ou avec docker stop."
+          }
+        }
+      }
+    },
+    "Running: stop it first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancée : arrête-la d'abord."
+          }
+        }
+      }
+    },
+    "Runtimes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtimes"
+          }
+        }
+      }
+    },
+    "Rust / Maven build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build Rust / Maven"
+          }
+        }
+      }
+    },
+    "SDK stat cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache stat du SDK"
+          }
+        }
+      }
+    },
+    "SDKMAN downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de SDKMAN"
+          }
+        }
+      }
+    },
+    "Safe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sûr"
+          }
+        }
+      }
+    },
+    "Safe items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éléments sûrs"
+          }
+        }
+      }
+    },
+    "Saved emulator states. The emulator keeps its apps and data; its next start is a cold boot.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "États enregistrés de l'émulateur. Il garde ses apps et ses données ; son prochain démarrage sera un démarrage à froid."
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher"
+          }
+        }
+      }
+    },
+    "Searched for node_modules, builds and other generated folders, 8 levels deep.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On y cherche les node_modules, builds et autres dossiers générés, sur 8 niveaux."
+          }
+        }
+      }
+    },
+    "Select all: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout sélectionner : %@"
+          }
+        }
+      }
+    },
+    "Select safe items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionner les éléments sûrs"
+          }
+        }
+      }
+    },
+    "Select:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélection :"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages"
+          }
+        }
+      }
+    },
+    "Settings and plugins of a version that is no longer installed. A newer Android Studio imports them at its first start. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages et plugins d'une version qui n'est plus installée. Un Android Studio plus récent les importe à son premier lancement. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Settings and plugins of a version that is no longer installed. A newer version imports them at its first start. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages et plugins d'une version qui n'est plus installée. Une version plus récente les importe à son premier lancement. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Shaders and assets, rebuilt by Unreal: the next opening of the project takes a while.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shaders et assets, recréés par Unreal : la prochaine ouverture du projet prendra du temps."
+          }
+        }
+      }
+    },
+    "Shared caches of the simulators, rebuilt at the next boot.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches partagés des simulateurs, recréés au prochain démarrage."
+          }
+        }
+      }
+    },
+    "Show All (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout afficher (%lld)"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans le Finder"
+          }
+        }
+      }
+    },
+    "Show the list": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la liste"
+          }
+        }
+      }
+    },
+    "Show the log in Finder": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le log dans le Finder"
+          }
+        }
+      }
+    },
+    "Shut down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éteindre"
+          }
+        }
+      }
+    },
+    "Simulator logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs des simulateurs"
+          }
+        }
+      }
+    },
+    "Simulator runtimes and devices, removed with simctl.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtimes et appareils des simulateurs, supprimés avec simctl."
+          }
+        }
+      }
+    },
+    "Simulators": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs"
+          }
+        }
+      }
+    },
+    "Simulators that run SwiftUI previews. Xcode makes them again at the next preview.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs des previews SwiftUI. Xcode les recrée à la prochaine preview."
+          }
+        }
+      }
+    },
+    "Simulators that run playgrounds. Xcode makes them again when a playground runs.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs des playgrounds. Xcode les recrée quand un playground se lance."
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille"
+          }
+        }
+      }
+    },
+    "Snapshots of %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapshots de %@"
+          }
+        }
+      }
+    },
+    "Sort": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tri"
+          }
+        }
+      }
+    },
+    "Sort:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tri :"
+          }
+        }
+      }
+    },
+    "Sources": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources"
+          }
+        }
+      }
+    },
+    "Speech model of an app built on FluidAudio (dictation, transcription). Downloaded again by that app. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle vocal d'une app basée sur FluidAudio (dictée, transcription). Retéléchargé par cette app. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Start Docker": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancer Docker"
+          }
+        }
+      }
+    },
+    "Starting Docker…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrage de Docker…"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter"
+          }
+        }
+      }
+    },
+    "Stop %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter %@ ?"
+          }
+        }
+      }
+    },
+    "Stop leaves the items not started untouched. A running command is interrupted like Ctrl-C; a folder being deleted is finished first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter laisse intacts les éléments pas encore commencés. Une commande en cours est interrompue comme avec Ctrl-C ; un dossier en cours de suppression est d'abord terminé."
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêté"
+          }
+        }
+      }
+    },
+    "Stopped containers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteneurs arrêtés"
+          }
+        }
+      }
+    },
+    "Stopped: %lld of %lld done, %lld left untouched.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêté : %1$lld sur %2$lld faits, %3$lld laissés intacts."
+          }
+        }
+      }
+    },
+    "Stopping…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt…"
+          }
+        }
+      }
+    },
+    "Support for newer device OS versions. Downloaded again by Xcode when a device needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support des versions récentes des OS d'appareils. Retéléchargé par Xcode quand un appareil en a besoin."
+          }
+        }
+      }
+    },
+    "SwiftPM build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build SwiftPM"
+          }
+        }
+      }
+    },
+    "SwiftUI previews": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçus SwiftUI"
+          }
+        }
+      }
+    },
+    "Symbol cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache des symboles"
+          }
+        }
+      }
+    },
+    "Symbols copied from a connected device. Xcode copies them again the next time that device is plugged in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symboles copiés depuis un appareil branché. Xcode les recopie la prochaine fois que cet appareil est branché."
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Système"
+          }
+        }
+      }
+    },
+    "System images": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images système"
+          }
+        }
+      }
+    },
+    "Tart image cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache d'images de Tart"
+          }
+        }
+      }
+    },
+    "Terraform plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugins Terraform"
+          }
+        }
+      }
+    },
+    "Test clones": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clones de test"
+          }
+        }
+      }
+    },
+    "The Dart SDK and engine files, downloaded again by the next flutter command.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le SDK Dart et les fichiers du moteur, retéléchargés par la prochaine commande flutter."
+          }
+        }
+      }
+    },
+    "The NDK's old single location. Current Gradle versions use ndk/<version> instead.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'ancien emplacement unique du NDK. Les versions actuelles de Gradle utilisent ndk/<version> à la place."
+          }
+        }
+      }
+    },
+    "The Trash can be read only with Full Disk Access.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Corbeille ne se lit qu'avec l'accès complet au disque."
+          }
+        }
+      }
+    },
+    "The app is asked to quit, as with ⌘Q.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'app reçoit l'ordre de quitter, comme avec ⌘Q."
+          }
+        }
+      }
+    },
+    "The emulator stops without saving its state.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'émulateur s'arrête sans enregistrer son état."
+          }
+        }
+      }
+    },
+    "The old Git copy of every spec. CocoaPods uses the CDN since version 1.8.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'ancienne copie Git de toutes les specs. CocoaPods utilise le CDN depuis la version 1.8."
+          }
+        }
+      }
+    },
+    "The process gets SIGTERM. Unsaved work in it may be lost.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le processus reçoit SIGTERM. Le travail non enregistré qu'il contient peut être perdu."
+          }
+        }
+      }
+    },
+    "The simulator shuts down. Its apps and data stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le simulateur s'éteint. Ses apps et ses données restent."
+          }
+        }
+      }
+    },
+    "Their runtime is gone: they cannot boot any more.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leur runtime a disparu : ils ne peuvent plus démarrer."
+          }
+        }
+      }
+    },
+    "These folders are skipped by the project search.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La recherche de projets saute ces dossiers."
+          }
+        }
+      }
+    },
+    "This runtime exists only for the device models that need it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce runtime n'existe que pour les modèles d'appareils qui en ont besoin."
+          }
+        }
+      }
+    },
+    "Toolchains": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toolchains"
+          }
+        }
+      }
+    },
+    "Toolchains (LLVM, sysroots) downloaded again by the next Kotlin/Native build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toolchains (LLVM, sysroots) retéléchargées par le prochain build Kotlin/Native."
+          }
+        }
+      }
+    },
+    "Transcripts of %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripts de %@"
+          }
+        }
+      }
+    },
+    "Trash": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corbeille"
+          }
+        }
+      }
+    },
+    "Trash, logs and crash reports.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corbeille, logs et rapports de plantage."
+          }
+        }
+      }
+    },
+    "TypeScript cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache TypeScript"
+          }
+        }
+      }
+    },
+    "Unavailable simulators (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs indisponibles (%lld)"
+          }
+        }
+      }
+    },
+    "Unfinished SDK downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements SDK inachevés"
+          }
+        }
+      }
+    },
+    "Untagged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans tag"
+          }
+        }
+      }
+    },
+    "Untagged image %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image sans tag %@"
+          }
+        }
+      }
+    },
+    "Untagged: left behind by a newer pull or build of the same name.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans tag : laissée par un pull ou un build plus récent du même nom."
+          }
+        }
+      }
+    },
+    "Untouched for %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délaissé depuis %lld jours"
+          }
+        }
+      }
+    },
+    "Unusable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inutilisable"
+          }
+        }
+      }
+    },
+    "Unused": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inutilisé"
+          }
+        }
+      }
+    },
+    "Unused Homebrew dependencies (%lld)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépendances Homebrew inutiles (%lld)"
+          }
+        }
+      }
+    },
+    "Unused images": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images inutilisées"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis à jour à %@"
+          }
+        }
+      }
+    },
+    "Used by %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé par %@"
+          }
+        }
+      }
+    },
+    "Used by %lld simulator(s): %@. They become unavailable.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé par %lld simulateur(s) : %@. Ils deviendront indisponibles."
+          }
+        }
+      }
+    },
+    "Used by a running container (%@): stop and remove it first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé par un conteneur lancé (%@) : arrête-le et supprime-le d'abord."
+          }
+        }
+      }
+    },
+    "Used by no container": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé par aucun conteneur"
+          }
+        }
+      }
+    },
+    "Used by stopped container(s) %@: select them too, they are removed first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé par le(s) conteneur(s) arrêté(s) %@ : sélectionne-les aussi, ils sont supprimés en premier."
+          }
+        }
+      }
+    },
+    "Used: %@ · reclaimable here: %@ · selected: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé : %@ · récupérable ici : %@ · sélectionné : %@"
+          }
+        }
+      }
+    },
+    "Virtual devices": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appareils virtuels"
+          }
+        }
+      }
+    },
+    "Virtual devices and snapshots, SDK packages, Gradle, Kotlin/Native and old Android Studio data.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appareils virtuels et snapshots, paquets du SDK, Gradle, Kotlin/Native et anciennes données d'Android Studio."
+          }
+        }
+      }
+    },
+    "Virtual environments of your Pipenv projects, recreated by pipenv install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnements virtuels de tes projets Pipenv, recréés par pipenv install."
+          }
+        }
+      }
+    },
+    "Virtual environments of your Poetry projects, recreated by poetry install.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environnements virtuels de tes projets Poetry, recréés par poetry install."
+          }
+        }
+      }
+    },
+    "Virtual machines": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Machines virtuelles"
+          }
+        }
+      }
+    },
+    "Virtual machines and emulators": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Machines virtuelles et émulateurs"
+          }
+        }
+      }
+    },
+    "Volta downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de Volta"
+          }
+        }
+      }
+    },
+    "Volumes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volumes"
+          }
+        }
+      }
+    },
+    "Waiting for the command to stop.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente de l'arrêt de la commande."
+          }
+        }
+      }
+    },
+    "What the container wrote outside its volumes is lost. Its image and volumes stay; docker compose up creates it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que le conteneur a écrit hors de ses volumes est perdu. Son image et ses volumes restent ; docker compose up le recrée."
+          }
+        }
+      }
+    },
+    "Xcode": {
+      "shouldTranslate": false
+    },
+    "Xcode build": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build Xcode"
+          }
+        }
+      }
+    },
+    "Xcode cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de Xcode"
+          }
+        }
+      }
+    },
+    "Xcode rebuilds it at the next build.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xcode le recrée au prochain build."
+          }
+        }
+      }
+    },
+    "You can free": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux libérer"
+          }
+        }
+      }
+    },
+    "Your cleanups will be listed here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes nettoyages apparaîtront ici."
+          }
+        }
+      }
+    },
+    "and %lld more": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "et %lld autre(s)"
+          }
+        }
+      }
+    },
+    "conda packages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquets conda"
+          }
+        }
+      }
+    },
+    "created %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "créée %@"
+          }
+        }
+      }
+    },
+    "dev": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dev"
+          }
+        }
+      }
+    },
+    "iOS device logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs des appareils iOS"
+          }
+        }
+      }
+    },
+    "no container": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aucun conteneur"
+          }
+        }
+      }
+    },
+    "no output for %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rien d'affiché depuis %@"
+          }
+        }
+      }
+    },
+    "no output yet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rien d'affiché pour l'instant"
+          }
+        }
+      }
+    },
+    "node-gyp headers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En-têtes node-gyp"
+          }
+        }
+      }
+    },
+    "node_modules, builds and other generated folders in your projects.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "node_modules, builds et autres dossiers générés dans tes projets."
+          }
+        }
+      }
+    },
+    "npm logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs de npm"
+          }
+        }
+      }
+    },
+    "npx packages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquets npx"
+          }
+        }
+      }
+    },
+    "nvm downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de nvm"
+          }
+        }
+      }
+    },
+    "pnpm metadata": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Métadonnées pnpm"
+          }
+        }
+      }
+    },
+    "pnpm store": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store pnpm"
+          }
+        }
+      }
+    },
+    "rustup downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de rustup"
+          }
+        }
+      }
+    },
+    "simctl did not answer: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "simctl n'a pas répondu : %@"
+          }
+        }
+      }
+    },
+    "uv copies packages into each virtual environment: they keep working. uv waits until no other uv process runs (uvx tools such as MCP servers, uv run).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uv copie les paquets dans chaque environnement virtuel : ils continuent de fonctionner. uv attend qu'aucun autre processus uv ne tourne (outils uvx comme les serveurs MCP, uv run)."
+          }
+        }
+      }
+    },
+    "xcodebuild cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de xcodebuild"
+          }
+        }
+      }
+    },
+    "· %lld simulator(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %lld simulateur(s)"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
