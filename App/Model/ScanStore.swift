@@ -39,6 +39,8 @@ final class ScanStore {
         var report = ScanReport()
         var scanning = false
         var scannedAt: Date?
+        /// Shown from the last launch until this launch's scan replaces it: its items cannot be selected meanwhile.
+        var fromLastLaunch = false
     }
 
     var states: [CategoryID: CategoryState] = [:]
@@ -63,6 +65,9 @@ final class ScanStore {
     @ObservationIgnored private var dockerAppOpen: Bool?
     /// The last wait ended without an answer: scans no longer start a new one until Docker is started again.
     @ObservationIgnored private var dockerGaveUp = false
+    /// Set by `restoreLastScan`: finished scans are kept for the next launch. A preview harness never writes them.
+    @ObservationIgnored private var keepsResults = false
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init() {
         refreshRunningApps()
@@ -98,6 +103,34 @@ final class ScanStore {
     // MARK: Scanning
 
     var isScanning: Bool { states.values.contains { $0.scanning } }
+
+    /// Shows the last launch's results at once (this launch's scan replaces them category by category) and keeps
+    /// every new scan for the next launch.
+    func restoreLastScan() {
+        keepsResults = true
+        for (id, entry) in ScanCache.load() where states[id] == nil {
+            states[id] = CategoryState(report: entry.report, scannedAt: entry.scannedAt, fromLastLaunch: true)
+        }
+    }
+
+    /// No scan of this launch has finished or is running: the window starts one.
+    var needsLaunchScan: Bool {
+        !isScanning && !states.values.contains { $0.scannedAt != nil && !$0.fromLastLaunch }
+    }
+
+    /// Writes the results a moment after the last change, off the main thread.
+    private func keepResults() {
+        guard keepsResults else { return }
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            let entries = states.compactMapValues { state in
+                state.scannedAt.map { ScanCache.Entry(report: state.report, scannedAt: $0) }
+            }
+            await Parallel.run { ScanCache.save(entries) }
+        }
+    }
     var lastScan: Date? { states.values.compactMap(\.scannedAt).max() }
 
     func makeContext() -> ScanContext {
@@ -128,6 +161,7 @@ final class ScanStore {
                 }
                 let known = Set(allItems.map(\.id))
                 selection.formIntersection(known)
+                keepResults()
             }
         }
     }
@@ -185,7 +219,8 @@ final class ScanStore {
         }
     }
 
-    func canSelect(_ item: Item) -> Bool { item.action.isActionable }
+    /// Items shown from the last launch wait for this launch's scan of their category: what they hold may have changed.
+    func canSelect(_ item: Item) -> Bool { item.action.isActionable && states[item.category]?.fromLastLaunch != true }
 
     // MARK: Cleaning
 

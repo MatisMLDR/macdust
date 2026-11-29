@@ -28,8 +28,8 @@ system images, Docker's disk image, `node_modules` in every old project, npm, pn
 version per project, local LLMs. macOS files most of it under **System Data** or **Developer** in Storage settings.
 
 MacDust finds it, measures it, tells you what each item is and what happens if you delete it, and cleans only what you
-check. It reads your shell profile to find tools installed in custom places (`ANDROID_HOME`, `GRADLE_USER_HOME`,
-`CLAUDE_CONFIG_DIR`, `RUSTUP_HOME`…), and it works on any Mac.
+check. It reads your shell profile to find tools and caches moved to custom places (`ANDROID_HOME`, `UV_CACHE_DIR`,
+`GOPATH`, `HF_HOME`, `XDG_CACHE_HOME`…), follows Xcode's Locations settings, and it works on any Mac.
 
 ## What MacDust cleans
 
@@ -41,10 +41,10 @@ check. It reads your shell profile to find tools installed in custom places (`AN
 | **Docker and VMs** | Each Docker container, image and volume, the build cache; Lima, Colima, Podman and Tart virtual machines. Works with Docker Desktop, OrbStack and Rancher Desktop |
 | **Package managers** | npm, pnpm, Yarn, Bun, Deno, Corepack, pip, uv, Poetry, conda, Homebrew, CocoaPods, Carthage, Swift Package Manager, Cargo, Go, Maven, sbt, Coursier, Composer, Bundler, NuGet, Dart / Flutter pub, Cabal, Stack, GHCup, pre-commit, Playwright and Cypress browsers, Electron downloads |
 | **Toolchains** | Old versions installed with nvm, fnm, Volta, pyenv, uv, rbenv, rustup, SDKMAN, FVM, asdf and mise, old JDKs and Go versions. The version you use by default is never offered |
-| **Project build folders** | `node_modules`, `build`, `.build`, `target`, `Pods`, `DerivedData`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.vite`, `.expo`, `.venv`, `__pycache__`, `.gradle`, `.dart_tool`, `.terraform`, `cmake-build-*`, Unity and Unreal caches… matched only beside their project file, with *Untouched for N days* badges |
+| **Project build folders** | `node_modules`, `build`, `.build`, `target`, `Pods`, `DerivedData`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.vite`, `.expo`, `.venv`, `__pycache__`, `.gradle`, `.dart_tool`, `.terraform`, `cmake-build-*`, Unity and Unreal caches… matched only beside their project file, with *Untouched for N days* badges. Searched in every home folder that holds projects, or in the folders you pick |
 | **App caches** | Chrome, Slack, Discord, Figma, Teams, Cursor, VS Code extensions, JetBrains IDEs, Zed, Spotify, Zoom, DaVinci Resolve and any Electron app; data left by removed apps |
 | **AI tools** | Claude Code transcripts, caches and old versions; Codex sessions, logs and caches |
-| **AI models** | Ollama, LM Studio, Hugging Face hub, llama.cpp, Whisper, Draw Things, DiffusionBee, PyTorch Hub, Chrome's on-device model |
+| **AI models** | Ollama, LM Studio, Hugging Face hub, llama.cpp, Whisper, Draw Things, DiffusionBee, PyTorch Hub, Chrome's on-device model, and models saved anywhere in your home folder: `hf download --local-dir` folders, Git clones of Hugging Face repositories, transformers / MLX / diffusers folders, `.gguf` and `.safetensors` files |
 | **Installers and backups** | `.dmg`, `.pkg`, `.xip`, `.ipsw`, `.iso`, `.apk` and `.ipa` files in Downloads, iPhone and iPad backups, device software updates |
 | **System** | Trash, app logs, crash reports |
 
@@ -83,7 +83,8 @@ It also shows the **memory used by running developer tools**: simulators, emulat
 
 1. Download **MacDust-x.y.z.dmg** from the [latest release](https://github.com/MatisMLDR/macdust/releases/latest).
 2. Open it and drag **MacDust** into **Applications**.
-3. Open MacDust. It analyzes your Mac at launch; click **Review and clean…** when you have checked what to free.
+3. Open MacDust. It analyzes your Mac at launch (later launches show the last results at once and update them in the
+   background); click **Review and clean…** when you have checked what to free.
 
 The app is signed with a Developer ID and notarized by Apple.
 

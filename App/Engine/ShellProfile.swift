@@ -7,6 +7,21 @@ nonisolated enum ShellProfile {
     static let files = [".zshenv", ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".profile",
                         ".config/fish/config.fish"]
 
+    /// Variables that move the folders of the tools MacDust runs. Commands get them as the shell would give them.
+    static let locationVariables = [
+        "npm_config_cache", "NPM_CONFIG_CACHE", "PNPM_HOME", "YARN_CACHE_FOLDER", "BUN_INSTALL", "BUN_INSTALL_CACHE_DIR",
+        "PIP_CACHE_DIR", "UV_CACHE_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "CP_HOME_DIR", "GOPATH",
+        "GOMODCACHE", "GOCACHE", "NUGET_PACKAGES", "HOMEBREW_CACHE", "LIMA_HOME", "COLIMA_HOME", "TART_HOME",
+    ]
+
+    /// The folder the shell files give to the first of `variables` that is set, with its suffix appended.
+    static func folder(_ variables: [(name: String, suffix: String)], home: String) -> String? {
+        for variable in variables {
+            if let value = paths(of: variable.name, home: home).first { return value + variable.suffix }
+        }
+        return nil
+    }
+
     /// The values given to `name` in the startup files: absolute folders under the home folder, without duplicates.
     static func paths(of name: String, home: String) -> [String] {
         var found: [String] = []

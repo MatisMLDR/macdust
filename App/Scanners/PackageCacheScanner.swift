@@ -3,11 +3,28 @@ import Foundation
 nonisolated struct PackageCacheScanner: CategoryScanner {
     let category = CategoryID.packages
 
+    /// A folder's default place, relative to the home folder, and the variables that move it: the first one the shell
+    /// files set wins, with its suffix (`XDG_CACHE_HOME` + `/uv`).
+    struct Place: Sendable, ExpressibleByStringLiteral {
+        let relative: String
+        var moved: [(name: String, suffix: String)] = []
+
+        init(stringLiteral relative: String) { self.relative = relative }
+        init(_ relative: String, _ moved: (name: String, suffix: String)...) {
+            self.relative = relative
+            self.moved = moved
+        }
+
+        func path(_ context: ScanContext) -> String {
+            ShellProfile.folder(moved, home: context.home) ?? context.path(relative)
+        }
+    }
+
     /// A cache folder, cleaned with its tool when the tool is installed.
     struct Entry: Sendable {
         let id: String
         let title: String
-        let paths: [String]
+        let paths: [Place]
         let safety: Safety
         var tool: String? = nil
         var command: [String] = []
@@ -29,29 +46,29 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
     static func entries() -> [Entry] {
         let rebuilt = String(localized: "Downloaded again when a project needs it.")
         return [
-            Entry(id: "npm", title: "npm", paths: [".npm/_cacache"], safety: .safe, tool: "npm",
+            Entry(id: "npm", title: "npm", paths: [Place(".npm/_cacache", ("npm_config_cache", "/_cacache"), ("NPM_CONFIG_CACHE", "/_cacache"))], safety: .safe, tool: "npm",
                   command: ["cache", "clean", "--force"], note: rebuilt),
-            Entry(id: "npx", title: String(localized: "npx packages"), paths: [".npm/_npx"], safety: .safe, note: rebuilt),
-            Entry(id: "npm-logs", title: String(localized: "npm logs"), paths: [".npm/_logs"], safety: .safe,
+            Entry(id: "npx", title: String(localized: "npx packages"), paths: [Place(".npm/_npx", ("npm_config_cache", "/_npx"), ("NPM_CONFIG_CACHE", "/_npx"))], safety: .safe, note: rebuilt),
+            Entry(id: "npm-logs", title: String(localized: "npm logs"), paths: [Place(".npm/_logs", ("npm_config_cache", "/_logs"), ("NPM_CONFIG_CACHE", "/_logs"))], safety: .safe,
                   note: String(localized: "Old npm debug logs.")),
-            Entry(id: "pnpm", title: String(localized: "pnpm store"), paths: ["Library/pnpm/store"], safety: .safe,
+            Entry(id: "pnpm", title: String(localized: "pnpm store"), paths: [Place("Library/pnpm/store", ("PNPM_HOME", "/store"), ("XDG_DATA_HOME", "/pnpm/store"))], safety: .safe,
                   tool: "pnpm", command: ["store", "prune"], removableWithoutTool: false,
                   note: String(localized: "Prune removes only packages no project uses. Packages linked from a project stay on disk.")),
-            Entry(id: "pnpm-cache", title: String(localized: "pnpm metadata"), paths: ["Library/Caches/pnpm"], safety: .safe,
+            Entry(id: "pnpm-cache", title: String(localized: "pnpm metadata"), paths: [Place("Library/Caches/pnpm", ("XDG_CACHE_HOME", "/pnpm"))], safety: .safe,
                   note: rebuilt),
-            Entry(id: "yarn", title: "Yarn", paths: ["Library/Caches/Yarn"], safety: .safe, tool: "yarn",
+            Entry(id: "yarn", title: "Yarn", paths: [Place("Library/Caches/Yarn", ("YARN_CACHE_FOLDER", ""))], safety: .safe, tool: "yarn",
                   command: ["cache", "clean"], note: rebuilt),
-            Entry(id: "yarn-berry", title: "Yarn Berry", paths: [".yarn/berry/cache"], safety: .safe, note: rebuilt),
-            Entry(id: "bun", title: "Bun", paths: [".bun/install/cache"], safety: .safe, tool: "bun",
+            Entry(id: "yarn-berry", title: "Yarn Berry", paths: [Place(".yarn/berry/cache", ("YARN_GLOBAL_FOLDER", "/cache"))], safety: .safe, note: rebuilt),
+            Entry(id: "bun", title: "Bun", paths: [Place(".bun/install/cache", ("BUN_INSTALL_CACHE_DIR", ""), ("BUN_INSTALL", "/install/cache"))], safety: .safe, tool: "bun",
                   command: ["pm", "cache", "rm"], note: rebuilt),
             Entry(id: "node-gyp", title: String(localized: "node-gyp headers"), paths: ["Library/Caches/node-gyp"],
                   safety: .safe, note: rebuilt),
-            Entry(id: "corepack", title: "Corepack", paths: [".cache/node/corepack"], safety: .safe, note: rebuilt),
-            Entry(id: "pip", title: "pip", paths: ["Library/Caches/pip"], safety: .safe, tool: "pip3",
+            Entry(id: "corepack", title: "Corepack", paths: [Place(".cache/node/corepack", ("COREPACK_HOME", ""), ("XDG_CACHE_HOME", "/node/corepack"))], safety: .safe, note: rebuilt),
+            Entry(id: "pip", title: "pip", paths: [Place("Library/Caches/pip", ("PIP_CACHE_DIR", ""))], safety: .safe, tool: "pip3",
                   command: ["cache", "purge"], note: rebuilt),
             // uv cache clean waits, without a word, for every other uv process to let go of the cache: uvx servers
             // (MCP tools) and uv run can hold it for hours.
-            Entry(id: "uv", title: "uv", paths: [".cache/uv"], safety: .review, tool: "uv", command: ["cache", "clean"],
+            Entry(id: "uv", title: "uv", paths: [Place(".cache/uv", ("UV_CACHE_DIR", ""), ("XDG_CACHE_HOME", "/uv"))], safety: .review, tool: "uv", command: ["cache", "clean"],
                   removableWithoutTool: false,
                   note: String(localized: "uv copies packages into each virtual environment: they keep working. uv waits until no other uv process runs (uvx tools such as MCP servers, uv run)."),
                   blockedBy: AppRef(name: "uv", processNames: ["uv"])),
@@ -61,48 +78,54 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                   safety: .safe, note: rebuilt),
             Entry(id: "carthage", title: "Carthage", paths: ["Library/Caches/org.carthage.CarthageKit"], safety: .safe,
                   note: rebuilt),
-            Entry(id: "go-build", title: String(localized: "Go build cache"), paths: ["Library/Caches/go-build"],
+            Entry(id: "go-build", title: String(localized: "Go build cache"), paths: [Place("Library/Caches/go-build", ("GOCACHE", ""))],
                   safety: .safe, tool: "go", command: ["clean", "-cache"],
                   note: String(localized: "Rebuilt by the next go build.")),
-            Entry(id: "go-mod", title: String(localized: "Go modules"), paths: ["go/pkg/mod"], safety: .review,
+            Entry(id: "go-mod", title: String(localized: "Go modules"), paths: [Place("go/pkg/mod", ("GOMODCACHE", ""), ("GOPATH", "/pkg/mod"))], safety: .review,
                   tool: "go", command: ["clean", "-modcache"], removableWithoutTool: false, note: rebuilt),
             Entry(id: "cargo-registry", title: String(localized: "Cargo registry"),
-                  paths: [".cargo/registry/cache", ".cargo/registry/src", ".cargo/git/checkouts"], safety: .safe,
+                  paths: [Place(".cargo/registry/cache", ("CARGO_HOME", "/registry/cache")),
+                          Place(".cargo/registry/src", ("CARGO_HOME", "/registry/src")),
+                          Place(".cargo/git/checkouts", ("CARGO_HOME", "/git/checkouts"))], safety: .safe,
                   note: rebuilt),
             Entry(id: "maven", title: "Maven", paths: [".m2/repository"], safety: .review, note: rebuilt),
-            Entry(id: "pub", title: String(localized: "Dart / Flutter pub"), paths: [".pub-cache"], safety: .review,
+            Entry(id: "pub", title: String(localized: "Dart / Flutter pub"), paths: [Place(".pub-cache", ("PUB_CACHE", ""))], safety: .review,
                   note: rebuilt),
-            Entry(id: "puppeteer", title: String(localized: "Puppeteer browsers"), paths: [".cache/puppeteer"],
+            Entry(id: "puppeteer", title: String(localized: "Puppeteer browsers"), paths: [Place(".cache/puppeteer", ("PUPPETEER_CACHE_DIR", ""))],
                   safety: .review, note: String(localized: "Downloaded again by the next npm install of Puppeteer.")),
             Entry(id: "prisma", title: String(localized: "Prisma engines"), paths: [".cache/prisma"], safety: .safe,
                   note: rebuilt),
             Entry(id: "typescript", title: String(localized: "TypeScript cache"), paths: ["Library/Caches/typescript"],
                   safety: .safe, note: rebuilt),
             Entry(id: "electron", title: String(localized: "Electron downloads"),
-                  paths: ["Library/Caches/electron", "Library/Caches/electron-builder"], safety: .safe, note: rebuilt),
-            Entry(id: "deno", title: "Deno", paths: ["Library/Caches/deno"], safety: .safe, note: rebuilt),
-            Entry(id: "vercel-pkg", title: "pkg", paths: [".cache/pkg"], safety: .safe, note: rebuilt),
-            Entry(id: "poetry", title: "Poetry", paths: ["Library/Caches/pypoetry/cache", "Library/Caches/pypoetry/artifacts"],
+                  paths: [Place("Library/Caches/electron", ("ELECTRON_CACHE", "")),
+                         Place("Library/Caches/electron-builder", ("ELECTRON_BUILDER_CACHE", ""))], safety: .safe, note: rebuilt),
+            Entry(id: "deno", title: "Deno", paths: [Place("Library/Caches/deno", ("DENO_DIR", ""))], safety: .safe, note: rebuilt),
+            Entry(id: "vercel-pkg", title: "pkg", paths: [Place(".cache/pkg", ("PKG_CACHE_PATH", ""))], safety: .safe, note: rebuilt),
+            Entry(id: "poetry", title: "Poetry", paths: [Place("Library/Caches/pypoetry/cache", ("POETRY_CACHE_DIR", "/cache")),
+                                         Place("Library/Caches/pypoetry/artifacts", ("POETRY_CACHE_DIR", "/artifacts"))],
                   safety: .safe, note: rebuilt),
             Entry(id: "poetry-venvs", title: String(localized: "Poetry environments"),
-                  paths: ["Library/Caches/pypoetry/virtualenvs"], safety: .review,
+                  paths: [Place("Library/Caches/pypoetry/virtualenvs", ("POETRY_VIRTUALENVS_PATH", ""), ("POETRY_CACHE_DIR", "/virtualenvs"))], safety: .review,
                   note: String(localized: "Virtual environments of your Poetry projects, recreated by poetry install.")),
-            Entry(id: "pipenv", title: String(localized: "Pipenv environments"), paths: [".local/share/virtualenvs"],
+            Entry(id: "pipenv", title: String(localized: "Pipenv environments"), paths: [Place(".local/share/virtualenvs", ("WORKON_HOME", ""), ("XDG_DATA_HOME", "/virtualenvs"))],
                   safety: .review, note: String(localized: "Virtual environments of your Pipenv projects, recreated by pipenv install.")),
-            Entry(id: "pre-commit", title: "pre-commit", paths: [".cache/pre-commit"], safety: .safe,
+            Entry(id: "pre-commit", title: "pre-commit", paths: [Place(".cache/pre-commit", ("PRE_COMMIT_HOME", ""), ("XDG_CACHE_HOME", "/pre-commit"))], safety: .safe,
                   note: String(localized: "Hook environments, recreated at the next commit.")),
-            Entry(id: "bundler", title: "Bundler", paths: [".bundle/cache"], safety: .safe, note: rebuilt),
-            Entry(id: "nuget", title: "NuGet", paths: [".nuget/packages"], safety: .review, tool: "dotnet",
+            Entry(id: "bundler", title: "Bundler", paths: [Place(".bundle/cache", ("BUNDLE_USER_CACHE", ""), ("BUNDLE_USER_HOME", "/cache"))], safety: .safe, note: rebuilt),
+            Entry(id: "nuget", title: "NuGet", paths: [Place(".nuget/packages", ("NUGET_PACKAGES", ""))], safety: .review, tool: "dotnet",
                   command: ["nuget", "locals", "global-packages", "--clear"], note: rebuilt),
-            Entry(id: "composer", title: "Composer", paths: ["Library/Caches/composer", ".composer/cache"], safety: .safe,
+            Entry(id: "composer", title: "Composer", paths: [Place("Library/Caches/composer", ("COMPOSER_CACHE_DIR", ""), ("COMPOSER_HOME", "/cache")),
+                         Place(".composer/cache", ("COMPOSER_CACHE_DIR", ""), ("COMPOSER_HOME", "/cache"))], safety: .safe,
                   note: rebuilt),
-            Entry(id: "coursier", title: "Coursier", paths: ["Library/Caches/Coursier"], safety: .review, note: rebuilt),
+            Entry(id: "coursier", title: "Coursier", paths: [Place("Library/Caches/Coursier", ("COURSIER_CACHE", ""))], safety: .review, note: rebuilt),
             Entry(id: "sbt", title: "sbt / Ivy", paths: [".ivy2/cache", ".sbt/boot"], safety: .review, note: rebuilt),
-            Entry(id: "stack", title: "Haskell Stack", paths: [".stack/programs", ".stack/snapshots", ".stack/pantry"],
+            Entry(id: "stack", title: "Haskell Stack", paths: [Place(".stack/programs", ("STACK_ROOT", "/programs")), Place(".stack/snapshots", ("STACK_ROOT", "/snapshots")),
+                         Place(".stack/pantry", ("STACK_ROOT", "/pantry"))],
                   safety: .review, note: rebuilt),
-            Entry(id: "cabal", title: "Cabal", paths: [".cabal/packages"], safety: .safe, note: rebuilt),
-            Entry(id: "ghcup", title: "GHCup", paths: [".ghcup/cache"], safety: .safe, note: rebuilt),
-            Entry(id: "terraform", title: String(localized: "Terraform plugins"), paths: [".terraform.d/plugin-cache"],
+            Entry(id: "cabal", title: "Cabal", paths: [Place(".cabal/packages", ("CABAL_DIR", "/packages"))], safety: .safe, note: rebuilt),
+            Entry(id: "ghcup", title: "GHCup", paths: [Place(".ghcup/cache", ("GHCUP_INSTALL_BASE_PREFIX", "/.ghcup/cache"))], safety: .safe, note: rebuilt),
+            Entry(id: "terraform", title: String(localized: "Terraform plugins"), paths: [Place(".terraform.d/plugin-cache", ("TF_PLUGIN_CACHE_DIR", ""))],
                   safety: .safe, note: String(localized: "Providers downloaded again by terraform init.")),
         ]
     }
@@ -110,7 +133,8 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
     func scan(_ context: ScanContext) async -> ScanReport {
         var candidates: [Candidate] = []
         for entry in Self.entries() {
-            let paths = entry.paths.map(context.path)
+            var paths = entry.paths.map { $0.path(context) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            var roots: [String]? = nil
             let toolPresent = entry.tool.map(ToolLocator.has) ?? false
             let method: Candidate.Method
             if let tool = entry.tool, toolPresent {
@@ -124,9 +148,10 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             if case .none = method, let tool = entry.tool {
                 note += " " + String(localized: "\(tool) was not found: nothing to run.")
             }
+            if case .remove = method { (paths, roots) = Self.deletable(paths, home: context.home) }
             candidates.append(Candidate(id: "pkg.\(entry.id)", category: category, title: entry.title, paths: paths,
                                         safety: entry.safety, method: method, note: note,
-                                        blockedBy: entry.blockedBy, sizeIsEstimate: entry.estimate))
+                                        blockedBy: entry.blockedBy, roots: roots, sizeIsEstimate: entry.estimate))
         }
         candidates += playwright(context)
         candidates += cypress(context)
@@ -138,9 +163,27 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         return ScanReport(items: items)
     }
 
+    /// A folder right in the home folder (`~/.pub-cache`, or where a variable moved a cache) cannot have the home
+    /// folder as its root: its contents go instead, and it stays.
+    static func deletable(_ paths: [String], home: String) -> (paths: [String], roots: [String]) {
+        var deleted: [String] = []
+        var roots: [String] = []
+        for path in paths {
+            let parent = (path as NSString).deletingLastPathComponent
+            if parent == home {
+                deleted += DiskUsage.entries(path).map { path + "/" + $0 }
+                roots.append(path)
+            } else {
+                deleted.append(path)
+                roots.append(parent)
+            }
+        }
+        return (deleted, roots)
+    }
+
     /// Browser builds by revision (`chromium-1234`): the older revisions of each browser are flagged.
     private func playwright(_ context: ScanContext) -> [Candidate] {
-        let root = context.path("Library/Caches/ms-playwright")
+        let root = Place("Library/Caches/ms-playwright", ("PLAYWRIGHT_BROWSERS_PATH", "")).path(context)
         let builds = Measure.subdirectories(root).map { ($0, ($0 as NSString).lastPathComponent) }
         let newest = Dictionary(grouping: builds) { $0.1.split(separator: "-").dropLast().joined(separator: "-") }
             .mapValues { group in group.max { ToolLocator.compareVersions($0.1, $1.1) }?.1 }
@@ -156,7 +199,7 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
 
     /// Cypress keeps one binary per version (about 500 MB each).
     private func cypress(_ context: ScanContext) -> [Candidate] {
-        let root = context.path("Library/Caches/Cypress")
+        let root = Place("Library/Caches/Cypress", ("CYPRESS_CACHE_FOLDER", "")).path(context)
         let versions = Measure.subdirectories(root)
         let newest = versions.max { ToolLocator.compareVersions(($0 as NSString).lastPathComponent, ($1 as NSString).lastPathComponent) }
         return versions.map { path in
@@ -167,27 +210,36 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         }
     }
 
-    /// Spec repositories of CocoaPods. `master` is the old Git copy of every spec: CocoaPods uses the CDN (`trunk`)
-    /// since 1.8.
+    /// Spec repositories of CocoaPods. The Git copy of every spec (`master`, or any name cloned from
+    /// github.com/CocoaPods/Specs) is the old way: CocoaPods uses the CDN (`trunk`) since 1.8.
     private func cocoaPodsRepos(_ context: ScanContext) -> [Candidate] {
-        let root = context.path(".cocoapods/repos")
+        let root = Place(".cocoapods/repos", ("CP_HOME_DIR", "/repos")).path(context)
         return Measure.subdirectories(root).map { path in
             let name = (path as NSString).lastPathComponent
             return Candidate(id: "pkg.cocoapods.repo:\(name)", category: category,
                              title: String(localized: "CocoaPods repo \(name)"), paths: [path], safety: .review,
                              method: ToolLocator.has("pod") ? .commands([Command("pod", ["repo", "remove", name])]) : .remove,
                              group: "CocoaPods",
-                             note: name == "master"
+                             note: Self.isSpecsClone(path)
                                 ? String(localized: "The old Git copy of every spec. CocoaPods uses the CDN since version 1.8.")
                                 : String(localized: "Downloaded again by the next pod install that needs it."),
                              roots: [root])
         }
     }
 
+    /// The Git copy of CocoaPods' every spec, whatever the repo was named when it was added.
+    static func isSpecsClone(_ repo: String) -> Bool {
+        if (repo as NSString).lastPathComponent == "master" { return true }
+        let config = (try? String(contentsOfFile: repo + "/.git/config", encoding: .utf8)) ?? ""
+        return config.lowercased().contains("github.com/cocoapods/specs")
+    }
+
     /// conda keeps every package it downloaded in `<install>/pkgs`; environments hard-link to them.
+    /// Installs are wherever the user put them: conda lists each one it created in `~/.conda/environments.txt`.
     private func conda(_ context: ScanContext) -> [Candidate] {
-        let installs = ["miniconda3", "anaconda3", "miniforge3", "mambaforge", "opt/miniconda3", "opt/anaconda3",
-                        "opt/miniforge3", ".conda"].map(context.path)
+        let installs = (["miniconda3", "anaconda3", "miniforge3", "mambaforge", "opt/miniconda3", "opt/anaconda3",
+                         "opt/miniforge3", ".conda"].map(context.path) + Self.condaInstalls(context))
+            .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         return installs.filter { DiskUsage.isDirectory($0 + "/pkgs") }.map { base in
             let conda = base + "/bin/conda"
             let method: Candidate.Method = FileManager.default.isExecutableFile(atPath: conda)
@@ -198,6 +250,14 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                              note: String(localized: "Packages kept after installing them. conda clean leaves the ones your environments use."),
                              roots: [base])
         }
+    }
+
+    /// Base installs from conda's list of environments (`<install>/envs/<name>` lines are environments of one).
+    static func condaInstalls(_ context: ScanContext) -> [String] {
+        let list = (try? String(contentsOfFile: context.path(".conda/environments.txt"), encoding: .utf8)) ?? ""
+        return list.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { line in line.range(of: "/envs/").map { String(line[..<$0.lowerBound]) } ?? line }
+            .filter { $0.hasPrefix(context.home + "/") && PathGuard.isStandard($0) }
     }
 
     /// The Dart analysis server's cache, used by Flutter and Dart editors.
@@ -219,7 +279,8 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                             detail: String(localized: "Old versions, downloads and logs"), size: freed, safety: .safe,
                             action: .run([Command("brew", ["cleanup", "--prune=all"])]),
                             note: String(localized: "Installed formulae and casks stay. Measured with brew cleanup -n."))
-            item.locations = [context.path("Library/Caches/Homebrew"), context.path("Library/Logs/Homebrew")]
+            item.locations = [Place("Library/Caches/Homebrew", ("HOMEBREW_CACHE", "")).path(context),
+                              context.path("Library/Logs/Homebrew")]
                 .filter(DiskUsage.exists)
             items.append(item)
         }

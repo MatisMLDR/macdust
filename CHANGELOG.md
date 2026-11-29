@@ -4,6 +4,18 @@ All notable changes to MacDust are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.1.0]
+
+- AI models saved anywhere in your home folder are found by their contents: `hf download --local-dir` folders, Git clones of Hugging Face repositories, transformers / MLX / diffusers folders, and `.gguf`, `.safetensors`, `.onnx`… files of 200 MB or more. A folder that also holds your own files gives only its weights; Core ML models inside projects are left alone
+- Caches, models and VMs moved by a variable in your shell profile are found where they are (`UV_CACHE_DIR`, `PIP_CACHE_DIR`, `npm_config_cache`, `GOPATH`, `CARGO_HOME`, `XDG_CACHE_HOME`, `HF_HOME`, `OLLAMA_MODELS`, `LIMA_HOME`, `TART_HOME`…), and the cleanup commands MacDust runs get these variables, as in your terminal
+- Xcode's custom DerivedData and Archives folders (Settings › Locations) are scanned
+- Project folders are found on their own: every home folder that holds projects is searched until you choose folders in Settings
+- conda installs are found wherever they are, from conda's list of environments
+- The old Git copy of every CocoaPods spec is recognised whatever its name
+- Later launches show the last results at once and update them in the background; a light spinner marks what is still being analyzed
+- Folder sizes are measured 6 to 10 times faster, with the same totals: a full analysis took about 50 s on a well-used Mac, now 16 s
+- Fixed: deleting `~/.pub-cache`, or any cache right in the home folder, was refused
+
 ## [1.0.0]
 
 First public release.

@@ -39,6 +39,8 @@ struct MacDustChecks {
         // Cleanups run by these checks are logged in a temporary file, not in the user's history.
         let log = makeTempDir() + "/MacDust.log"
         setenv("MACDUST_LOG", log, 1)
+        // Results kept between launches go to a temporary file too.
+        setenv("MACDUST_SCAN_CACHE", (log as NSString).deletingLastPathComponent + "/LastScan.json", 1)
         check(ActivityLog.path == log, "checks log to a temporary file")
         pathGuard()
         artifactRules()
@@ -49,6 +51,9 @@ struct MacDustChecks {
         cleanerRefusals()
         await measure()
         huggingFaceBlobs()
+        await modelFinder()
+        await movedFolders()
+        scanCache()
         bubbles()
         shellProfile()
         androidParsers()
@@ -197,6 +202,63 @@ struct MacDustChecks {
         check(usage.allocated >= 500_000 && usage.allocated < 600_000, "hard links counted once, links not followed")
         check(usage.exclusive >= 200_000 && usage.exclusive < 300_000, "shared hard link left out of exclusive")
         check(DiskUsage.measure(dir + "/missing") == nil, "missing path")
+
+        // Nested folders, an unreadable one inside (skipped) and an unreadable top (nil), like du.
+        write(dir + "/nested/a/b/c/file.bin", bytes: 100_000)
+        write(dir + "/nested/locked/secret.bin", bytes: 100_000)
+        chmod(dir + "/nested/locked", 0)
+        let nested = DiskUsage.measure(dir + "/nested")
+        check(nested.map { $0.allocated >= 100_000 && $0.allocated < 200_000 } ?? false, "nested files, unreadable folder skipped")
+        chmod(dir + "/nested", 0)
+        check(DiskUsage.measure(dir + "/nested") == nil, "unreadable top")
+        chmod(dir + "/nested", 0o755)
+        chmod(dir + "/nested/locked", 0o755)
+        check(DiskUsage.measure(dir + "/nested/a/b/c/file.bin").map { $0.exclusive >= 100_000 } ?? false, "a single file")
+
+        // A tree large enough to be read by several threads, with hard links across its folders and to outside.
+        let wide = dir + "/wide"
+        for index in 0..<300 { write(wide + "/d\(index % 20)/e\(index)/f.bin", bytes: 5_000) }
+        try? FileManager.default.linkItem(atPath: wide + "/d0/e0/f.bin", toPath: wide + "/d19/e299/twin.bin")
+        try? FileManager.default.linkItem(atPath: wide + "/d1/e1/f.bin", toPath: dir + "/outside-twin.bin")
+        var expected = DiskUsage.Usage(allocated: 0, exclusive: 0)
+        var seen: Set<UInt64> = []
+        var walker = [wide]
+        while let path = walker.popLast() {
+            var st = stat()
+            lstat(path, &st)
+            let bytes = Int64(st.st_blocks) * 512
+            if (st.st_mode & S_IFMT) == S_IFDIR { walker += DiskUsage.entries(path).map { path + "/" + $0 } }
+            if seen.insert(st.st_ino).inserted { expected.allocated += bytes }
+            if st.st_nlink == 1 || (st.st_mode & S_IFMT) == S_IFDIR || path.hasSuffix("e0/f.bin") {
+                expected.exclusive += path.hasSuffix("twin.bin") ? 0 : bytes
+            }
+        }
+        check(DiskUsage.measure(wide) == expected, "parallel read, hard links merged: \(String(describing: DiskUsage.measure(wide))) vs \(expected)")
+    }
+
+    /// The last scan, kept for the next launch of the same build only.
+    static func scanCache() {
+        var item = Item(id: "pkg.npm", category: .packages, title: "npm", detail: "~/.npm", size: 42, safety: .safe,
+                        action: .run([Command("npm", ["cache", "clean"])]), blockedBy: AppRef(name: "uv", processNames: ["uv"]),
+                        fingerprints: ["/x": FileID(device: 1, inode: 2)])
+        item.locations = ["/x"]
+        let report = ScanReport(items: [item], notices: [Notice(text: "n", actionTitle: "Open", action: .openFullDiskAccess)])
+        ScanCache.save([.packages: ScanCache.Entry(report: report, scannedAt: Date(timeIntervalSince1970: 1))], build: "a")
+        let loaded = ScanCache.load(build: "a")
+        check(loaded[.packages]?.report.items == [item] && loaded[.packages]?.report.notices == report.notices,
+              "the last scan is read back whole")
+        check(ScanCache.load(build: "b").isEmpty, "another build ignores it")
+        try? FileManager.default.removeItem(at: ScanCache.url)
+        check(ScanCache.load(build: "a").isEmpty, "no file: nothing")
+
+        let repos = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: repos) }
+        write(repos + "/cocoapods/.git/config")
+        try? "[remote \"origin\"]\n\turl = https://github.com/CocoaPods/Specs.git\n"
+            .write(toFile: repos + "/cocoapods/.git/config", atomically: true, encoding: .utf8)
+        mkdir(repos + "/trunk")
+        check(PackageCacheScanner.isSpecsClone(repos + "/cocoapods") && !PackageCacheScanner.isSpecsClone(repos + "/trunk"),
+              "the spec repo clone, by its remote")
     }
 
     static func projectWalk() async {
@@ -292,6 +354,126 @@ struct MacDustChecks {
         check(AIModelScanner.sharedBlobs(linkedFrom: hub + "/models--b--two", hub: hub) == [hub + "/blobs/aa/shared"],
               "blobs of the second repo")
         check(AIModelScanner.allSharedBlobs(hub: hub).count == 3, "every shared blob, two levels down")
+    }
+
+    /// Models saved in folders of the user's own, found by their contents.
+    static func modelFinder() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let big = 2_000, min: Int64 = 1_000
+        // hf download --local-dir, with a sub-model (MLX's mtp/) and a model card picture.
+        let local = home + "/AI/Tool/models/org-model"
+        write(local + "/.cache/huggingface/download/config.json.metadata")
+        for file in ["config.json", "tokenizer.json", "README.md", "card.png", "LICENSE", "mtp/config.json"] { write(local + "/" + file) }
+        write(local + "/model-00001-of-00002.safetensors", bytes: big)
+        write(local + "/mtp/model.safetensors", bytes: big)
+        // A config beside weights, with the user's own script: only the weights go.
+        let mixed = home + "/AI/experiment"
+        write(mixed + "/config.json")
+        write(mixed + "/model.safetensors", bytes: big)
+        write(mixed + "/train.py")
+        // A Git clone of a Hugging Face repository.
+        let clone = home + "/AI/clone"
+        write(clone + "/.git/config", bytes: 0)
+        try? "[remote \"origin\"]\n\turl = https://huggingface.co/org/clone\n".write(toFile: clone + "/.git/config", atomically: true, encoding: .utf8)
+        write(clone + "/config.json")
+        write(clone + "/pytorch_model.bin", bytes: big)
+        // A project: its Core ML sources stay, a downloaded checkpoint is found and says which project it is in.
+        let app = home + "/Developer/app"
+        write(app + "/.git/config")
+        write(app + "/Resources/Depth.mlpackage/Data/weights.bin", bytes: big)
+        write(app + "/models/checkpoints/sd.safetensors", bytes: big)
+        write(app + "/models/checkpoints/tiny.safetensors", bytes: 10)
+        // A project folder holding a config and weights is not a model folder.
+        let web = home + "/Developer/web"
+        write(web + "/package.json")
+        write(web + "/config.json")
+        write(web + "/node_modules/pkg/model.onnx", bytes: big)
+        write(web + "/env/pyvenv.cfg")
+        write(web + "/env/lib/model.gguf", bytes: big)
+        // A model folder right in the home folder: its parent cannot be a root, only the weights go.
+        write(home + "/rootmodel/config.json")
+        write(home + "/rootmodel/model.safetensors", bytes: big)
+        // Hidden tool caches are searched, the ones other items cover are not, guarded folders are not opened.
+        write(home + "/.insightface/models/buffalo/det.onnx", bytes: big)
+        write(home + "/.cache/sometool/model.onnx", bytes: big)
+        write(home + "/.vscode/extensions/some.ext/model.onnx", bytes: big)
+        write(home + "/.cache/huggingface/hub/models--a--b/snapshots/r/model.safetensors", bytes: big)
+        write(home + "/Documents/model.gguf", bytes: big)
+        write(home + "/Downloads/model.gguf", bytes: big)
+        write(home + "/.zshrc")
+        try? "export HF_HOME=~/hf\nexport OLLAMA_MODELS=$HOME/ollama\n".write(toFile: home + "/.zshrc", atomically: true, encoding: .utf8)
+
+        let places = AIModelScanner.Places(ScanContext(home: home))
+        check(places.huggingFaceHubs == [home + "/.cache/huggingface/hub", home + "/hf/hub"], "HF_HOME adds a hub: \(places.huggingFaceHubs)")
+        check(places.ollamaModels == [home + "/.ollama/models", home + "/ollama"], "OLLAMA_MODELS adds a folder")
+
+        let found = await ModelFinder.find(ScanContext(home: home), claimed: places.claimed, minFileSize: min)
+        let byPath = Dictionary(uniqueKeysWithValues: found.map { ($0.path, $0) })
+        check(byPath[local] == ModelFinder.Found(path: local, kind: .huggingFaceDownload), "hf download --local-dir, whole folder")
+        check(byPath[mixed] == ModelFinder.Found(path: mixed, kind: .folder, weights: [mixed + "/model.safetensors"]),
+              "a folder with other files: only its weights")
+        check(byPath[clone]?.kind == .huggingFaceClone && byPath[clone]?.weights == [], "Hugging Face clone, whole folder")
+        check(byPath[app + "/models/checkpoints/sd.safetensors"] == ModelFinder.Found(
+            path: app + "/models/checkpoints/sd.safetensors", kind: .file, gitProject: app), "a checkpoint in a project")
+        check(byPath[home + "/rootmodel"]?.weights == [home + "/rootmodel/model.safetensors"], "model folder right in home")
+        check(byPath[home + "/.insightface/models/buffalo/det.onnx"]?.kind == .file, "a tool's hidden folder")
+        let paths = found.map(\.path)
+        check(!paths.contains { $0.contains(".mlpackage") || $0.contains("tiny") || $0.hasPrefix(web) || $0.contains("/hub/")
+            || $0.contains("/Documents/") || $0.contains("/Downloads/") || $0.contains("/.cache/")
+            || $0.contains("/.vscode/") }, "nothing else: \(paths)")
+        check(found.count == 6, "six models found: \(paths)")
+        let withAccess = await ModelFinder.find(ScanContext(home: home, fullDiskAccess: true), claimed: places.claimed, minFileSize: min)
+        check(withAccess.contains { $0.path == home + "/Downloads/model.gguf" }, "Downloads with Full Disk Access")
+        let excluded = await ModelFinder.find(ScanContext(home: home, excludedPaths: [home + "/AI"]), claimed: places.claimed,
+                                              minFileSize: min)
+        check(!excluded.contains { $0.path.hasPrefix(home + "/AI/") }, "excluded folders are not searched")
+    }
+
+    /// Caches, Xcode folders and project folders that are not at their default place.
+    static func movedFolders() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        try? "export PIP_CACHE_DIR=~/pip-cache\nexport XDG_CACHE_HOME=$HOME/caches\nexport CARGO_HOME=~/rust/cargo\n"
+            .write(toFile: home + "/.zshrc", atomically: true, encoding: .utf8)
+        let context = ScanContext(home: home)
+        let place = { (id: String) in PackageCacheScanner.entries().first { $0.id == id }!.paths.map { $0.path(context) } }
+        check(place("pip") == [home + "/pip-cache"], "PIP_CACHE_DIR moves pip's cache")
+        check(place("uv") == [home + "/caches/uv"], "XDG_CACHE_HOME moves uv's cache")
+        check(place("cargo-registry").first == home + "/rust/cargo/registry/cache", "CARGO_HOME moves the registry")
+        check(place("npm") == [home + "/.npm/_cacache"], "no variable: the default place")
+        write(home + "/pip-cache/http/a", bytes: 10)
+        write(home + "/pip-cache/wheels/b", bytes: 10)
+        let (paths, roots) = PackageCacheScanner.deletable([home + "/pip-cache", home + "/caches/uv"], home: home)
+        check(Set(paths) == [home + "/pip-cache/http", home + "/pip-cache/wheels", home + "/caches/uv"],
+              "a folder right in home: its contents go: \(paths)")
+        check(roots == [home + "/pip-cache", home + "/caches"], "roots of moved folders")
+        check(paths.allSatisfy { path in PathGuard.check(path, roots: roots, home: home) == .allowed }, "the guard allows them")
+
+        // Xcode's Locations settings.
+        mkdir(home + "/Builds/DerivedData")
+        let prefs = ["IDECustomDerivedDataLocation": "~/Builds/DerivedData/", "IDECustomDistributionArchivesLocation": "/Volumes/X"]
+        let xcode = XcodeScanner.locations(context) { prefs[$0] }
+        check(xcode.derivedData == [home + "/Library/Developer/Xcode/DerivedData", home + "/Builds/DerivedData"],
+              "custom DerivedData: \(xcode.derivedData)")
+        check(xcode.archives == [home + "/Library/Developer/Xcode/Archives"], "a custom folder outside home is left out")
+        check(XcodeScanner.locations(context) { $0 == "IDECustomDerivedDataLocation" ? home + "/Documents/DD" : nil }
+            .derivedData.count == 1, "never a folder macOS guards")
+
+        // Project folders found wherever they are, three levels down at most.
+        mkdir(home + "/code/clients/site/.git")
+        write(home + "/work/tool/Cargo.toml")
+        write(home + "/notes/a/b/c/package.json")
+        mkdir(home + "/Documents/app/.git")
+        check(ProjectArtifactScanner.suggestedRoots(home: home) == [home + "/code", home + "/work"],
+              "suggested project folders: \(ProjectArtifactScanner.suggestedRoots(home: home))")
+
+        // conda installed anywhere: its list of environments says where.
+        mkdir(home + "/.conda")
+        try? "\(home)/tools/miniforge3\n\(home)/tools/miniforge3/envs/ml\n/opt/other\n"
+            .write(toFile: home + "/.conda/environments.txt", atomically: true, encoding: .utf8)
+        check(PackageCacheScanner.condaInstalls(context) == [home + "/tools/miniforge3", home + "/tools/miniforge3"],
+              "conda installs from environments.txt")
     }
 
     static func shellProfile() {

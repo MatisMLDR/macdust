@@ -60,7 +60,7 @@ struct RootView: View {
         .background(WindowConfigurator { buttonsCentre = $0 })
         .preferredColorScheme(.dark)
         .task {
-            if store.lastScan == nil, !store.isScanning { store.scanAll() }
+            if store.needsLaunchScan { store.scanAll() }
         }
     }
 

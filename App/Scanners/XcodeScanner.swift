@@ -7,15 +7,38 @@ nonisolated struct XcodeScanner: CategoryScanner {
     func scan(_ context: ScanContext) async -> ScanReport {
         let xcode = context.path("Library/Developer/Xcode")
         guard DiskUsage.isDirectory(xcode) || ToolLocator.activeXcode() != nil else { return ScanReport() }
-        var candidates = await derivedData(xcode + "/DerivedData", context: context)
+        let locations = Self.locations(context)
+        var candidates: [Candidate] = []
+        for root in locations.derivedData { candidates += await derivedData(root, context: context) }
         candidates += deviceSupport(xcode)
-        candidates += archives(xcode + "/Archives")
+        for root in locations.archives { candidates += archives(root) }
         candidates += caches(context)
         candidates += deviceSets(context)
         candidates += developerDiskImages()
         candidates += await components()
         candidates += oldXcodes()
         return ScanReport(items: await Measure.items(candidates))
+    }
+
+    /// DerivedData and Archives folders: the defaults, and the ones chosen in Xcode's Locations settings when they are
+    /// in the home folder.
+    static func locations(_ context: ScanContext, preference: (String) -> String? = xcodePreference)
+        -> (derivedData: [String], archives: [String]) {
+        let xcode = context.path("Library/Developer/Xcode")
+        func custom(_ key: String) -> [String] {
+            guard var value = preference(key), !value.isEmpty else { return [] }
+            if value == "~" || value.hasPrefix("~/") { value = context.home + value.dropFirst() }
+            while value.count > 1, value.hasSuffix("/") { value.removeLast() }
+            guard PathGuard.isValidRoot(value, home: context.home), canCheck(value, context: context) else { return [] }
+            return [value]
+        }
+        func unique(_ paths: [String]) -> [String] { paths.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+        return (unique([xcode + "/DerivedData"] + custom("IDECustomDerivedDataLocation")),
+                unique([xcode + "/Archives"] + custom("IDECustomDistributionArchivesLocation")))
+    }
+
+    static func xcodePreference(_ key: String) -> String? {
+        CFPreferencesCopyAppValue(key as CFString, "com.apple.dt.Xcode" as CFString) as? String
     }
 
     /// DerivedData's shared folders, by what they hold.
@@ -41,7 +64,14 @@ nonisolated struct XcodeScanner: CategoryScanner {
 
     /// Each folder is measured part by part (in parallel), so its note says what takes the space.
     private func derivedData(_ root: String, context: ScanContext) async -> [Candidate] {
-        let folders = Measure.subdirectories(root)
+        // A folder chosen in Xcode's settings may hold other things: only what Xcode writes there is taken
+        // (a project's folder has an info.plist). Its items carry its path in their ID.
+        let isDefault = root == context.path("Library/Developer/Xcode/DerivedData")
+        let scope = isDefault ? "" : root + ":"
+        let folders = Measure.subdirectories(root).filter { path in
+            isDefault || Self.derivedDataTitles[(path as NSString).lastPathComponent] != nil
+                || DiskUsage.exists(path + "/info.plist")
+        }
         let parts = await Parallel.map(folders) { folder -> [(String, Int64)] in
             DiskUsage.entries(folder).map { name in (Self.derivedDataPart(name), DiskUsage.measure(folder + "/" + name)?.exclusive ?? 0) }
         }
@@ -63,7 +93,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
             if sizes.count > 1 || (sizes.first.map { $0.key != String(localized: "Other") } ?? false) {
                 note = sizes.map { "\($0.key) \(Bytes.format($0.value))" }.joined(separator: " · ") + ". " + note
             }
-            return Candidate(id: "xcode.derived:\(name)", category: category, title: title, paths: [path],
+            return Candidate(id: "xcode.derived:\(scope)\(name)", category: category, title: title, paths: [path],
                              safety: .safe, detail: detail, group: "DerivedData", note: note, badges: badges,
                              roots: [root], lastUsed: info.lastAccessed, knownSize: parts.reduce(0) { $0 + $1.1 })
         }

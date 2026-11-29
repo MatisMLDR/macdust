@@ -20,6 +20,28 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return ScanReport(items: await Measure.items(candidates))
     }
 
+    /// Home folders never suggested: macOS asks before an app reads most of them.
+    static let guardedFolders: Set<String> = ["Library", "Applications", "Documents", "Desktop", "Downloads", "Movies",
+                                              "Music", "Pictures", "Public"]
+    static let markerPatterns = Set(ArtifactRules.all.flatMap { $0.markers.map(\.pattern) })
+
+    /// Folders searched until the user picks some: every visible home folder holding a project (a Git repository or
+    /// a file an artifact rule looks for) within three levels, wherever the user keeps them.
+    static func suggestedRoots(home: String) -> [String] {
+        DiskUsage.entries(home).filter { !$0.hasPrefix(".") && !guardedFolders.contains($0) }.sorted()
+            .map { home + "/" + $0 }.filter { DiskUsage.isDirectory($0) && holdsProject($0, depth: 0) }
+    }
+
+    static func holdsProject(_ dir: String, depth: Int) -> Bool {
+        let entries = DiskUsage.entries(dir)
+        if entries.contains(where: { name in name == ".git" || markerPatterns.contains { ArtifactRules.matches($0, name) } }) {
+            return true
+        }
+        guard depth < 2 else { return false }
+        return entries.lazy.filter { !$0.hasPrefix(".") && !ArtifactRules.skipped.contains($0) }.map { dir + "/" + $0 }
+            .contains { DiskUsage.isDirectory($0) && holdsProject($0, depth: depth + 1) }
+    }
+
     /// Depth-first walk that never follows a link and never enters an artifact it found.
     func walk(_ root: String, context: ScanContext) -> [Found] {
         var found: [Found] = []

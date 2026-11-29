@@ -385,6 +385,16 @@
         }
       }
     },
+    "A Hugging Face repository cloned with Git. Cloned again if needed. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dépôt Hugging Face cloné avec Git. Se clone à nouveau au besoin. Va à la Corbeille."
+          }
+        }
+      }
+    },
     "A Ruby installed by ruby-install. Its gems go with it.": {
       "localizations": {
         "fr": {
@@ -1778,6 +1788,16 @@
         }
       }
     },
+    "Downloaded from Hugging Face into this folder (hf download --local-dir). What loads it from here needs it, or downloads it again. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargé depuis Hugging Face dans ce dossier (hf download --local-dir). Ce qui le charge depuis ici en a besoin, ou le télécharge à nouveau. Va à la Corbeille."
+          }
+        }
+      }
+    },
     "Downloaded models: Hugging Face, Ollama, LM Studio, Whisper, FluidAudio, llama.cpp, Chrome…": {
       "localizations": {
         "fr": {
@@ -2158,6 +2178,16 @@
         }
       }
     },
+    "In your folders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans vos dossiers"
+          }
+        }
+      }
+    },
     "Index": {
       "localizations": {
         "fr": {
@@ -2274,6 +2304,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interrompu : une partie est peut-être déjà nettoyée. Relancez le nettoyage pour finir."
+          }
+        }
+      }
+    },
+    "It sits in the Git project %@: make sure the project does not track it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il se trouve dans le projet Git %@ : vérifiez que le projet ne le suit pas."
           }
         }
       }
@@ -2527,6 +2567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toolchain Metal"
+          }
+        }
+      }
+    },
+    "Model weights found in your folders. Check what loads them before deleting. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poids de modèle trouvés dans vos dossiers. Vérifiez ce qui les charge avant de supprimer. Va à la Corbeille."
           }
         }
       }
@@ -3047,6 +3097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seulement les projets délaissés depuis %lld jours"
+          }
+        }
+      }
+    },
+    "Only the weight files go: the folder holds other files too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seuls les fichiers de poids partent : le dossier contient aussi d'autres fichiers."
           }
         }
       }
@@ -3741,12 +3801,12 @@
         }
       }
     },
-    "Searched for node_modules, builds and other generated folders, 8 levels deep.": {
+    "Searched for node_modules, builds and other generated folders, 8 levels deep. Until you change the list, the home folders that hold projects are searched.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "On y cherche les node_modules, builds et autres dossiers générés, sur 8 niveaux."
+            "value": "On y cherche les node_modules, builds et autres dossiers générés, sur 8 niveaux. Tant que vous ne modifiez pas la liste, les dossiers de votre dossier personnel qui contiennent des projets sont fouillés."
           }
         }
       }
@@ -4271,12 +4331,12 @@
         }
       }
     },
-    "These folders are skipped by the project search.": {
+    "These folders are skipped by the search for projects and models.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La recherche de projets saute ces dossiers."
+            "value": "La recherche de projets et de modèles saute ces dossiers."
           }
         }
       }

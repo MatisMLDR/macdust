@@ -45,7 +45,7 @@ nonisolated struct Command: Sendable, Hashable, Codable {
     }
 }
 
-nonisolated enum CleanAction: Sendable, Hashable {
+nonisolated enum CleanAction: Sendable, Hashable, Codable {
     /// Deleted for good once checked by `PathGuard`.
     case remove([String])
     /// Moved to the Trash.
@@ -74,13 +74,13 @@ nonisolated enum CleanAction: Sendable, Hashable {
 }
 
 /// Device and inode, to notice a path replaced between the scan and the cleanup.
-nonisolated struct FileID: Sendable, Hashable {
+nonisolated struct FileID: Sendable, Hashable, Codable {
     let device: Int32
     let inode: UInt64
 }
 
 /// An app that must be closed before its files are touched.
-nonisolated struct AppRef: Sendable, Hashable {
+nonisolated struct AppRef: Sendable, Hashable, Codable {
     let name: String
     var bundleIDs: [String] = []
     /// Processes without a bundle (the Android emulator…), matched by their kernel name.
@@ -90,7 +90,7 @@ nonisolated struct AppRef: Sendable, Hashable {
     var canQuit: Bool { !bundleIDs.isEmpty }
 }
 
-nonisolated struct Item: Identifiable, Sendable, Hashable {
+nonisolated struct Item: Identifiable, Sendable, Hashable, Codable {
     /// Stable across scans, so a selection survives a rescan.
     let id: String
     let category: CategoryID
@@ -135,8 +135,8 @@ nonisolated struct Item: Identifiable, Sendable, Hashable {
 }
 
 /// A message shown above a category's table, with an optional button.
-nonisolated struct Notice: Sendable, Hashable {
-    enum Action: Sendable, Hashable {
+nonisolated struct Notice: Sendable, Hashable, Codable {
+    enum Action: Sendable, Hashable, Codable {
         case openApp(bundleID: String)
         case openFullDiskAccess
     }
@@ -146,7 +146,7 @@ nonisolated struct Notice: Sendable, Hashable {
     var action: Action? = nil
 }
 
-nonisolated struct ScanReport: Sendable {
+nonisolated struct ScanReport: Sendable, Codable {
     var items: [Item] = []
     var notices: [Notice] = []
 }

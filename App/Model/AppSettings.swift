@@ -41,9 +41,8 @@ final class AppSettings {
 
     init() {
         let home = NSHomeDirectory()
-        let developer = home + "/Developer"
-        projectRoots = defaults.stringArray(forKey: Key.roots)
-            ?? (FileManager.default.fileExists(atPath: developer) ? [developer] : [])
+        // Until the user edits the list, the home folders holding projects (found again at each launch).
+        projectRoots = defaults.stringArray(forKey: Key.roots) ?? ProjectArtifactScanner.suggestedRoots(home: home)
         excludedPaths = defaults.stringArray(forKey: Key.excluded) ?? []
         staleDays = defaults.object(forKey: Key.stale) as? Int ?? 30
         transcriptDays = defaults.object(forKey: Key.transcripts) as? Int ?? 30

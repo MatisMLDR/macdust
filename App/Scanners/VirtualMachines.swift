@@ -44,7 +44,7 @@ nonisolated enum VirtualMachines {
             }
         }
         if ToolLocator.has("colima") {
-            let lima = context.path(".colima/_lima")
+            let lima = (ShellProfile.folder([("COLIMA_HOME", "")], home: context.home) ?? context.path(".colima")) + "/_lima"
             for vm in VMRow.parse(await Shell.run("colima", ["list", "--json"], timeout: 30).stdout) {
                 let instance = vm.name == "default" ? "colima" : "colima-" + vm.name
                 candidates.append(machine(id: "vm.colima:\(vm.name)", title: vm.name, group: "Colima",
@@ -54,7 +54,8 @@ nonisolated enum VirtualMachines {
             }
         }
         if ToolLocator.has("podman") {
-            let machines = context.path(".local/share/containers/podman/machine")
+            let machines = (ShellProfile.folder([("XDG_DATA_HOME", "")], home: context.home) ?? context.path(".local/share"))
+                + "/containers/podman/machine"
             let files = Measure.subdirectories(machines).flatMap { provider in DiskUsage.entries(provider).map { provider + "/" + $0 } }
             for vm in VMRow.parse(await Shell.run("podman", ["machine", "list", "--format", "json"], timeout: 30).stdout) {
                 candidates.append(machine(id: "vm.podman:\(vm.name)", title: vm.name, group: "Podman",
@@ -63,7 +64,7 @@ nonisolated enum VirtualMachines {
                                           note: vm.running ? running : note))
             }
         }
-        let tart = context.path(".tart")
+        let tart = ShellProfile.folder([("TART_HOME", "")], home: context.home) ?? context.path(".tart")
         if ToolLocator.has("tart") {
             for vm in VMRow.parse(await Shell.run("tart", ["list", "--format", "json"], timeout: 30).stdout) {
                 candidates.append(machine(id: "vm.tart:\(vm.name)", title: vm.name, group: "Tart", paths: [tart + "/vms/" + vm.name],
@@ -72,7 +73,7 @@ nonisolated enum VirtualMachines {
         }
         candidates.append(Candidate(id: "vm.tart.cache", category: .docker, title: String(localized: "Tart image cache"),
                                     paths: DiskUsage.entries(tart + "/cache").map { tart + "/cache/" + $0 }, safety: .review,
-                                    detail: "~/.tart/cache", group: "Tart",
+                                    detail: DisplayPath.tilde(tart + "/cache", home: context.home), group: "Tart",
                                     note: String(localized: "Images pulled from registries. Downloaded again by tart clone or tart pull; a VM run straight from an image needs it."),
                                     roots: [tart + "/cache"]))
         candidates.append(Candidate(id: "vm.lima.cache", category: .docker, title: String(localized: "Lima downloads"),

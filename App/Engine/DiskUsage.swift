@@ -12,6 +12,8 @@ nonisolated enum DiskUsage {
     }
 
     /// nil when the path is missing or its top cannot be read.
+    /// Each folder is read with `getattrlistbulk` (a batch of entries per call, instead of one `lstat` per file), and a
+    /// large tree is read by several threads: a CocoaPods spec repo (970,000 folders) takes a fraction of `du`'s 37 s.
     static func measure(_ path: String) -> Usage? {
         var top = stat()
         guard lstat(path, &top) == 0 else { return nil }
@@ -19,57 +21,187 @@ nonisolated enum DiskUsage {
             let bytes = Int64(top.st_blocks) * 512
             return Usage(allocated: bytes, exclusive: top.st_nlink > 1 ? 0 : bytes)
         }
-        guard let cPath = strdup(path) else { return nil }
-        defer { free(cPath) }
-        var argv: [UnsafeMutablePointer<CChar>?] = [cPath, nil]
-        guard let fts = fts_open(&argv, FTS_PHYSICAL | FTS_XDEV | FTS_NOCHDIR, nil) else { return nil }
-        defer { fts_close(fts) }
-
-        struct Linked { var seen: Int; let links: Int; let bytes: Int64 }
-        var linked: [FileID: Linked] = [:]
-        var allocated: Int64 = 0
-        var exclusive: Int64 = 0
-        var topUnreadable = false
-        var visited = 0
-
-        while let entry = fts_read(fts) {
-            let info = Int32(entry.pointee.fts_info)
-            switch info {
-            case FTS_D, FTS_F, FTS_SL, FTS_SLNONE, FTS_DEFAULT:
-                guard let statp = entry.pointee.fts_statp else { continue }
-                let st = statp.pointee
-                let bytes = Int64(st.st_blocks) * 512
-                if info != FTS_D, st.st_nlink > 1 {
-                    let id = FileID(device: st.st_dev, inode: st.st_ino)
-                    if var known = linked[id] {
-                        known.seen += 1
-                        linked[id] = known
-                    } else {
-                        linked[id] = Linked(seen: 1, links: Int(st.st_nlink), bytes: bytes)
-                        allocated += bytes
-                    }
-                } else {
-                    allocated += bytes
-                    exclusive += bytes
-                }
-            case FTS_DNR, FTS_ERR, FTS_NS:
-                if entry.pointee.fts_level == 0 { topUnreadable = true }
-            default:
-                break
-            }
-            visited += 1
-            if visited % 4096 == 0, Task.isCancelled { return nil }
+        let device = top.st_dev
+        var tally = Tally()
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: bulkBufferSize, alignment: 16)
+        defer { buffer.deallocate() }
+        // Paths as NUL-terminated bytes: a name that is not valid UTF-8 is still opened.
+        guard var stack = readFolder(Array(path.utf8CString), device: device, buffer: buffer, tally: &tally) else { return nil }
+        // Small trees are read here; once many folders wait, threads share them.
+        while let dir = stack.popLast() {
+            stack += readFolder(dir, device: device, buffer: buffer, tally: &tally) ?? []
+            if stack.count >= parallelThreshold { break }
         }
-        for file in linked.values where file.seen >= file.links { exclusive += file.bytes }
-        return topUnreadable ? nil : Usage(allocated: allocated, exclusive: exclusive)
+        guard !stack.isEmpty else { return tally.usage }
+        if Task.isCancelled { return nil }
+
+        // Threads of its own: `Measure.items` already fills GCD's pool, which would then run the readers one by one.
+        let queue = FolderQueue(stack)
+        let tallies = LockedBox([tally])
+        let finished = DispatchGroup()
+        for _ in 0..<workerCount {
+            finished.enter()
+            let reader = Thread {
+                var local = Tally()
+                let buffer = UnsafeMutableRawPointer.allocate(byteCount: bulkBufferSize, alignment: 16)
+                while let dir = queue.next() {
+                    queue.done(adding: readFolder(dir, device: device, buffer: buffer, tally: &local) ?? [])
+                }
+                buffer.deallocate()
+                tallies.mutate { $0.append(local) }
+                finished.leave()
+            }
+            reader.qualityOfService = .userInitiated
+            reader.start()
+        }
+        finished.wait()
+        return tallies.value.reduce(into: Tally()) { $0.merge($1) }.usage
     }
 
-    /// lstat of a path: identity, kind and modification date. Never follows a link.
+    static let parallelThreshold = 64
+    static let workerCount = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
+
+    /// Blocks counted so far. Hard-linked files are kept apart, by inode, until every thread is done: a file counts
+    /// once in `allocated`, and in `exclusive` only when all its links were seen inside the tree.
+    private struct Tally {
+        struct Linked { var seen: Int; let links: Int; let bytes: Int64 }
+        var unlinked: Int64 = 0
+        var linked: [UInt64: Linked] = [:]
+
+        mutating func merge(_ other: Tally) {
+            unlinked += other.unlinked
+            for (inode, file) in other.linked {
+                if linked[inode] != nil { linked[inode]!.seen += file.seen } else { linked[inode] = file }
+            }
+        }
+
+        var usage: Usage {
+            var usage = Usage(allocated: unlinked, exclusive: unlinked)
+            for file in linked.values {
+                usage.allocated += file.bytes
+                if file.seen >= file.links { usage.exclusive += file.bytes }
+            }
+            return usage
+        }
+    }
+
+    /// Folders waiting to be read, shared by the threads. A thread waits only while another one is reading (and may
+    /// add folders); when none is, the tree is done.
+    private final class FolderQueue: @unchecked Sendable {
+        private let condition = NSCondition()
+        private var stack: [[CChar]]
+        private var reading = 0
+
+        init(_ stack: [[CChar]]) { self.stack = stack }
+
+        func next() -> [CChar]? {
+            condition.lock()
+            defer { condition.unlock() }
+            while stack.isEmpty {
+                if reading == 0 { return nil }
+                condition.wait()
+            }
+            reading += 1
+            return stack.removeLast()
+        }
+
+        func done(adding folders: [[CChar]]) {
+            condition.lock()
+            stack += folders
+            reading -= 1
+            condition.broadcast()
+            condition.unlock()
+        }
+    }
+
+    /// Counts one folder's own blocks and its files into `tally`, and returns its subfolders. Like `du -x`, a folder on
+    /// another volume (a mount point) is neither counted nor entered. nil: the folder cannot be read.
+    private static func readFolder(_ dir: [CChar], device: dev_t, buffer: UnsafeMutableRawPointer,
+                                   tally: inout Tally) -> [[CChar]]? {
+        let fd = dir.withUnsafeBufferPointer { open($0.baseAddress!, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) }
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_dev == device else { return [] }
+        tally.unlinked += Int64(info.st_blocks) * 512
+        var attributes = bulkAttributes
+        var folders: [[CChar]] = []
+        var first = true
+        while true {
+            let count = getattrlistbulk(fd, &attributes, buffer, bulkBufferSize, bulkOptions)
+            if count < 0, first { return nil }
+            first = false
+            if count <= 0 { break }
+            var entry = buffer
+            for _ in 0..<count {
+                let length = Int(entry.loadUnaligned(as: UInt32.self))
+                let parsed = parseBulkEntry(entry)
+                if parsed.isDirectory {
+                    var child = dir
+                    child.removeLast()  // NUL
+                    child.append(0x2F)  // "/"
+                    child += parsed.name
+                    child.append(0)
+                    folders.append(child)
+                } else if parsed.links > 1 {
+                    if tally.linked[parsed.inode] != nil {
+                        tally.linked[parsed.inode]!.seen += 1
+                    } else {
+                        tally.linked[parsed.inode] = Tally.Linked(seen: 1, links: parsed.links, bytes: parsed.bytes)
+                    }
+                } else {
+                    tally.unlinked += parsed.bytes
+                }
+                entry += length
+            }
+        }
+        return folders
+    }
+
+    private static let bulkBufferSize = 256 * 1024
+    private static let bulkOptions = UInt64(FSOPT_NOFOLLOW) | UInt64(FSOPT_PACK_INVAL_ATTRS)
+    /// Name, type and inode of every entry, and for files their link count and allocated size. With
+    /// `FSOPT_PACK_INVAL_ATTRS` every requested attribute is packed, valid or not: the layout is fixed.
+    private static var bulkAttributes: attrlist {
+        var list = attrlist()
+        list.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        list.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS) | attrgroup_t(ATTR_CMN_NAME)
+            | attrgroup_t(ATTR_CMN_OBJTYPE) | attrgroup_t(ATTR_CMN_FILEID)
+        list.fileattr = attrgroup_t(ATTR_FILE_LINKCOUNT) | attrgroup_t(ATTR_FILE_ALLOCSIZE)
+        return list
+    }
+
+    /// One `getattrlistbulk` record: length, returned attributes, then the requested ones in bit order.
+    private static func parseBulkEntry(_ entry: UnsafeMutableRawPointer)
+        -> (name: [CChar], isDirectory: Bool, inode: UInt64, links: Int, bytes: Int64) {
+        var field = entry + MemoryLayout<UInt32>.size
+        let returned = field.loadUnaligned(as: attribute_set_t.self)
+        field += MemoryLayout<attribute_set_t>.size
+        let nameReference = field.loadUnaligned(as: attrreference_t.self)
+        let namePointer = (field + Int(nameReference.attr_dataoffset)).assumingMemoryBound(to: CChar.self)
+        field += MemoryLayout<attrreference_t>.size
+        let type = field.loadUnaligned(as: fsobj_type_t.self)
+        field += MemoryLayout<fsobj_type_t>.size
+        let inode = field.loadUnaligned(as: UInt64.self)
+        field += MemoryLayout<UInt64>.size
+        let links = field.loadUnaligned(as: UInt32.self)
+        field += MemoryLayout<UInt32>.size
+        let bytes = field.loadUnaligned(as: off_t.self)
+        let isDirectory = type == VDIR.rawValue
+        let name = isDirectory ? Array(UnsafeBufferPointer(start: namePointer, count: strlen(namePointer))) : []
+        let valid = returned.fileattr
+        return (name, isDirectory, inode,
+                valid & attrgroup_t(ATTR_FILE_LINKCOUNT) != 0 ? Int(links) : 1,
+                valid & attrgroup_t(ATTR_FILE_ALLOCSIZE) != 0 ? Int64(bytes) : 0)
+    }
+
+    /// lstat of a path: identity, kind, modification date and length. Never follows a link.
     struct Info: Sendable {
         let id: FileID
         let isDirectory: Bool
         let isSymlink: Bool
         let modified: Date
+        let length: Int64
     }
 
     static func info(_ path: String) -> Info? {
@@ -78,7 +210,8 @@ nonisolated enum DiskUsage {
         let kind = st.st_mode & S_IFMT
         let modified = Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec))
         return Info(id: FileID(device: st.st_dev, inode: st.st_ino),
-                    isDirectory: kind == S_IFDIR, isSymlink: kind == S_IFLNK, modified: modified)
+                    isDirectory: kind == S_IFDIR, isSymlink: kind == S_IFLNK, modified: modified,
+                    length: Int64(st.st_size))
     }
 
     /// Names in a directory, empty when it cannot be read.

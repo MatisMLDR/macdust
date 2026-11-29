@@ -5,17 +5,51 @@ nonisolated struct AIModelScanner: CategoryScanner {
     let category = CategoryID.aiModels
 
     func scan(_ context: ScanContext) async -> ScanReport {
-        var candidates = huggingFace(context)
-        candidates += lmStudio(context)
+        let places = Places(context)
+        var candidates = places.huggingFaceHubs.flatMap { huggingFace(hub: $0, context: context) }
+        candidates += places.huggingFaceHomes.map { huggingFaceXet(home: $0, context: context) }
+        candidates += lmStudio(places.lmStudioModels)
         candidates += whisper(context)
         candidates += fluidAudio(context)
         candidates += appModels(context)
         candidates += lmStudioBackends(context)
         candidates += modelFiles(in: context.path("Library/Application Support"), context: context,
                                  claimed: Self.claimedSupportFolders.map { context.path("Library/Application Support/" + $0) })
+        candidates += await foundModels(context, claimed: places.claimed)
         var items = await Measure.items(candidates)
-        items += await ollama(context)
+        items += await ollama(places.ollamaModels, context: context)
         return ScanReport(items: items)
+    }
+
+    /// Where the tools keep their models: their default folders, and the ones the shell files point them to.
+    struct Places {
+        let huggingFaceHomes: [String]
+        let huggingFaceHubs: [String]
+        let lmStudioModels: [String]
+        let ollamaModels: [String]
+        /// Folders the items above cover: the search through the home folder skips them. So does `~/.cache`, whose
+        /// folders the cache sweep lists (`AppCacheScanner`): a model there would be counted twice.
+        let claimed: [String]
+
+        init(_ context: ScanContext) {
+            let home = context.home
+            func unique(_ paths: [String]) -> [String] { paths.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+            huggingFaceHomes = unique([context.path(".cache/huggingface")] + ShellProfile.paths(of: "HF_HOME", home: home)
+                + ShellProfile.paths(of: "XDG_CACHE_HOME", home: home).map { $0 + "/huggingface" })
+            huggingFaceHubs = unique(huggingFaceHomes.map { $0 + "/hub" } + ShellProfile.paths(of: "HF_HUB_CACHE", home: home)
+                + ShellProfile.paths(of: "HUGGINGFACE_HUB_CACHE", home: home))
+            // LM Studio can move its home folder; `~/.lmstudio-home-pointer` holds where it went.
+            let pointer = (try? String(contentsOfFile: context.path(".lmstudio-home-pointer"), encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let movedHome = pointer.flatMap { $0.hasPrefix(home + "/") && PathGuard.isStandard($0) ? $0 : nil }
+            lmStudioModels = unique([context.path(".lmstudio/models"), context.path(".cache/lm-studio/models")]
+                + [movedHome].compactMap { $0.map { $0 + "/models" } })
+            ollamaModels = unique([context.path(".ollama/models")] + ShellProfile.paths(of: "OLLAMA_MODELS", home: home))
+            claimed = unique(huggingFaceHubs + huggingFaceHomes.map { $0 + "/xet" } + lmStudioModels + ollamaModels
+                + [movedHome].compactMap { $0 }
+                + [".lmstudio", ".cache/lm-studio", ".cache/torch", ".cache/whisper", ".diffusionbee"].map(context.path)
+                + [context.path(".cache")])
+        }
     }
 
     /// `hub/models--org--name` → `org/name`
@@ -27,8 +61,9 @@ nonisolated struct AIModelScanner: CategoryScanner {
 
     /// Recent huggingface_hub versions keep the files in a shared `hub/blobs` and link to them from each
     /// repo's `snapshots/`. A repo's item takes the blobs only it links to: deleting the repo folder alone frees nothing.
-    private func huggingFace(_ context: ScanContext) -> [Candidate] {
-        let hub = context.path(".cache/huggingface/hub")
+    private func huggingFace(hub: String, context: ScanContext) -> [Candidate] {
+        // Items of another hub (`HF_HUB_CACHE`…) carry its path in their ID: the same repo may be in both.
+        let scope = hub == context.path(".cache/huggingface/hub") ? "" : hub + ":"
         let repos = Measure.subdirectories(hub).compactMap { path in
             Self.repoName(fromCacheFolder: (path as NSString).lastPathComponent).map { (path, $0) }
         }
@@ -45,7 +80,7 @@ nonisolated struct AIModelScanner: CategoryScanner {
             if own.count < blobs.count {
                 note += " " + String(localized: "\(blobs.count - own.count) file(s) shared with another model stay.")
             }
-            return Candidate(id: "model.hf:\(name.kind)/\(name.name)", category: category, title: name.name,
+            return Candidate(id: "model.hf:\(scope)\(name.kind)/\(name.name)", category: category, title: name.name,
                              paths: [path] + own, safety: .caution, detail: DisplayPath.tilde(path),
                              group: name.kind == "models" ? "Hugging Face" : "Hugging Face \(name.kind)", note: note,
                              roots: [hub], lastUsed: lastUsed)
@@ -53,19 +88,22 @@ nonisolated struct AIModelScanner: CategoryScanner {
         let blobsDir = hub + "/blobs"
         let orphans = Self.allSharedBlobs(hub: hub).filter { users[$0] == nil }
         if !orphans.isEmpty {
-            candidates.append(Candidate(id: "model.hf.orphans", category: category,
+            candidates.append(Candidate(id: "model.hf.orphans" + (scope.isEmpty ? "" : ":" + hub), category: category,
                                         title: String(localized: "Hugging Face files no model uses"), paths: orphans,
                                         safety: .review, method: .remove, detail: DisplayPath.tilde(blobsDir),
                                         group: "Hugging Face",
                                         note: String(localized: "Left behind by deleted or updated models: no snapshot links to them."),
                                         roots: [hub]))
         }
-        let xet = context.path(".cache/huggingface/xet")
-        candidates.append(Candidate(id: "model.hf.xet", category: category, title: String(localized: "Hugging Face download cache"),
-                                    paths: [xet], safety: .safe, method: .remove, group: "Hugging Face",
-                                    note: String(localized: "Chunks kept by the Xet downloader. Models already downloaded stay."),
-                                    roots: [context.path(".cache/huggingface")]))
         return candidates
+    }
+
+    private func huggingFaceXet(home: String, context: ScanContext) -> Candidate {
+        Candidate(id: "model.hf.xet" + (home == context.path(".cache/huggingface") ? "" : ":" + home), category: category,
+                  title: String(localized: "Hugging Face download cache"),
+                  paths: [home + "/xet"], safety: .safe, method: .remove, group: "Hugging Face",
+                  note: String(localized: "Chunks kept by the Xet downloader. Models already downloaded stay."),
+                  roots: [home])
     }
 
     /// Files of the shared `hub/blobs/<xx>/<sha>` that a repo links to, from its own `blobs/` or its snapshots.
@@ -96,8 +134,8 @@ nonisolated struct AIModelScanner: CategoryScanner {
         }
     }
 
-    private func lmStudio(_ context: ScanContext) -> [Candidate] {
-        [context.path(".lmstudio/models"), context.path(".cache/lm-studio/models")].flatMap { root in
+    private func lmStudio(_ roots: [String]) -> [Candidate] {
+        roots.flatMap { root in
             Measure.subdirectories(root).flatMap { publisher in
                 Measure.subdirectories(publisher).map { model in
                     let name = (publisher as NSString).lastPathComponent + "/" + (model as NSString).lastPathComponent
@@ -241,28 +279,60 @@ nonisolated struct AIModelScanner: CategoryScanner {
         "networkserviceproxy", "Photos", "Safari", "SyncServices",
     ]
 
-    /// Manifests in `~/.ollama/models/manifests/<registry>/<namespace>/<model>/<tag>`, sized from their layers.
-    private func ollama(_ context: ScanContext) async -> [Item] {
-        let manifests = context.path(".ollama/models/manifests")
-        guard DiskUsage.isDirectory(manifests) else { return [] }
+    /// Models found in folders of the user's own by `ModelFinder`.
+    private func foundModels(_ context: ScanContext, claimed: [String]) async -> [Candidate] {
+        await ModelFinder.find(context, claimed: claimed).compactMap { found in
+            let paths = found.weights.isEmpty ? [found.path] : found.weights
+            let root = found.weights.isEmpty ? (found.path as NSString).deletingLastPathComponent : found.path
+            guard paths.allSatisfy({ PathGuard.check($0, roots: [root], home: context.home) == .allowed }) else { return nil }
+            var note: String
+            switch found.kind {
+            case .huggingFaceDownload:
+                note = String(localized: "Downloaded from Hugging Face into this folder (hf download --local-dir). What loads it from here needs it, or downloads it again. Goes to the Trash.")
+            case .huggingFaceClone:
+                note = String(localized: "A Hugging Face repository cloned with Git. Cloned again if needed. Goes to the Trash.")
+            case .folder, .file:
+                note = String(localized: "Model weights found in your folders. Check what loads them before deleting. Goes to the Trash.")
+            }
+            if !found.weights.isEmpty {
+                note += " " + String(localized: "Only the weight files go: the folder holds other files too.")
+            }
+            if let project = found.gitProject {
+                let name = (project as NSString).lastPathComponent
+                note += " " + String(localized: "It sits in the Git project \(name): make sure the project does not track it.")
+            }
+            let fromHub = found.kind == .huggingFaceDownload || found.kind == .huggingFaceClone
+            return Candidate(id: "model.found:\(found.path)", category: category, title: (found.path as NSString).lastPathComponent,
+                             paths: paths, safety: .caution, detail: DisplayPath.tilde(found.path, home: context.home),
+                             group: fromHub ? "Hugging Face" : String(localized: "In your folders"), note: note,
+                             roots: [root], minSize: ModelFinder.minSize)
+        }
+    }
+
+    /// Manifests in `<models>/manifests/<registry>/<namespace>/<model>/<tag>`, sized from their layers.
+    /// `OLLAMA_MODELS` moves `~/.ollama/models`.
+    private func ollama(_ folders: [String], context: ScanContext) async -> [Item] {
         var items: [Item] = []
-        for registry in Measure.subdirectories(manifests) {
-            for namespace in Measure.subdirectories(registry) {
-                for model in Measure.subdirectories(namespace) {
-                    for tag in DiskUsage.entries(model) {
-                        let file = model + "/" + tag
-                        guard let size = Self.ollamaManifestSize(file) else { continue }
-                        let modelName = (model as NSString).lastPathComponent
-                        let ns = (namespace as NSString).lastPathComponent
-                        let name = (ns == "library" ? "" : ns + "/") + modelName + ":" + tag
-                        var item = Item(id: "model.ollama:\(name)", category: category, title: name,
-                                        detail: DisplayPath.tilde(file), group: "Ollama", size: size,
-                                        lastUsed: DiskUsage.info(file)?.modified, safety: .caution,
-                                        action: ToolLocator.has("ollama") ? .run([Command("ollama", ["rm", name])]) : .none,
-                                        note: String(localized: "Removed with ollama rm (Ollama must be running). Layers shared with another model stay."),
-                                        sizeIsEstimate: true)
-                        item.locations = [file]
-                        items.append(item)
+        for manifests in folders.map({ $0 + "/manifests" }) where DiskUsage.isDirectory(manifests) {
+            for registry in Measure.subdirectories(manifests) {
+                for namespace in Measure.subdirectories(registry) {
+                    for model in Measure.subdirectories(namespace) {
+                        for tag in DiskUsage.entries(model) {
+                            let file = model + "/" + tag
+                            guard let size = Self.ollamaManifestSize(file) else { continue }
+                            let modelName = (model as NSString).lastPathComponent
+                            let ns = (namespace as NSString).lastPathComponent
+                            let name = (ns == "library" ? "" : ns + "/") + modelName + ":" + tag
+                            if items.contains(where: { $0.id == "model.ollama:\(name)" }) { continue }
+                            var item = Item(id: "model.ollama:\(name)", category: category, title: name,
+                                            detail: DisplayPath.tilde(file), group: "Ollama", size: size,
+                                            lastUsed: DiskUsage.info(file)?.modified, safety: .caution,
+                                            action: ToolLocator.has("ollama") ? .run([Command("ollama", ["rm", name])]) : .none,
+                                            note: String(localized: "Removed with ollama rm (Ollama must be running). Layers shared with another model stay."),
+                                            sizeIsEstimate: true)
+                            item.locations = [file]
+                            items.append(item)
+                        }
                     }
                 }
             }

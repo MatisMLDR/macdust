@@ -28,7 +28,7 @@ struct SettingsView: View {
             } header: {
                 Text("Project folders")
             } footer: {
-                Text("Searched for node_modules, builds and other generated folders, 8 levels deep.")
+                Text("Searched for node_modules, builds and other generated folders, 8 levels deep. Until you change the list, the home folders that hold projects are searched.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -36,7 +36,7 @@ struct SettingsView: View {
             } header: {
                 Text("Never touch")
             } footer: {
-                Text("These folders are skipped by the project search.").foregroundStyle(.secondary)
+                Text("These folders are skipped by the search for projects and models.").foregroundStyle(.secondary)
             }
             Section("Ages") {
                 Stepper("A project is untouched after \(settings.staleDays) days", value: $settings.staleDays, in: 7...365, step: 7)

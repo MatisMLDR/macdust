@@ -41,9 +41,13 @@ struct DashboardView: View {
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("You can free").font(.system(size: 13)).foregroundStyle(Theme.secondaryText)
-                Text(Bytes.format(ScanStore.total(actionable)))
-                    .font(.system(size: 40, weight: .bold)).monospacedDigit()
-                    .contentTransition(.numericText())
+                HStack(spacing: 12) {
+                    Text(Bytes.format(ScanStore.total(actionable)))
+                        .font(.system(size: 40, weight: .bold)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    if store.isScanning { ThinSpinner(size: 15).transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.3), value: store.isScanning)
                 Text("\(actionable.count) items in \(categories.filter { $0.1 > 0 }.count) categories")
                     .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
                 HStack(spacing: 14) {
@@ -72,12 +76,14 @@ struct DashboardView: View {
                                         .font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
                                 }
                                 Spacer()
-                                if store.states[category]?.scanning ?? true {
-                                    ProgressView().controlSize(.small)
-                                } else {
+                                if let state = store.states[category], state.scannedAt != nil {
+                                    // Results of the last launch (or of the last scan) stay shown while it runs again.
+                                    if state.scanning { ThinSpinner(size: 10) }
                                     Text(total > 0 ? Bytes.format(total) : "—")
                                         .font(.system(size: 13, weight: .medium)).monospacedDigit()
                                         .foregroundStyle(Theme.secondaryText)
+                                } else {
+                                    ProgressView().controlSize(.small)
                                 }
                                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Theme.tertiaryText)

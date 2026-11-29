@@ -137,7 +137,7 @@ nonisolated struct ToolchainScanner: CategoryScanner {
         candidates += versions(in: context.path(".rubies"), keep: [], group: "chruby", idPrefix: "tool.chruby",
                                title: { $0 }, note: String(localized: "A Ruby installed by ruby-install. Its gems go with it."))
         // rvm: `config/alias` holds `default=ruby-3.3.0`.
-        let rvm = context.path(".rvm")
+        let rvm = Self.folder("rvm_path", default: ".rvm", context: context)
         let rvmDefault = Self.read(rvm + "/config/alias").split(separator: "\n")
             .first { $0.hasPrefix("default=") }.map { String($0.dropFirst("default=".count)) }
         candidates += versions(in: rvm + "/rubies", keep: Set([rvmDefault].compactMap { $0 }), group: "rvm",

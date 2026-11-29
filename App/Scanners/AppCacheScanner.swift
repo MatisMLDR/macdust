@@ -299,7 +299,7 @@ nonisolated struct AppCacheScanner: CategoryScanner {
 
     /// `~/.cache` folders handled by another category: the sweep skips them.
     static let ownedDotCache: Set<String> = {
-        let fromPackages = PackageCacheScanner.entries().flatMap(\.paths).filter { $0.hasPrefix(".cache/") }
+        let fromPackages = PackageCacheScanner.entries().flatMap(\.paths).map(\.relative).filter { $0.hasPrefix(".cache/") }
             .compactMap { $0.split(separator: "/").dropFirst().first.map(String.init) }
         return Set(fromPackages).union(["huggingface", "whisper", "lm-studio", "codex-runtimes", "torch"])
     }()

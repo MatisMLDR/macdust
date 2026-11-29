@@ -2,7 +2,11 @@ import SwiftUI
 
 @main
 struct MacDustApp: App {
-    @State private var store = ScanStore()
+    @State private var store: ScanStore = {
+        let store = ScanStore()
+        store.restoreLastScan()
+        return store
+    }()
 
     var body: some Scene {
         Window("MacDust", id: "main") {

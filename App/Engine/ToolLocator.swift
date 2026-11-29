@@ -23,10 +23,14 @@ nonisolated enum ToolLocator {
 
     static func has(_ tool: String) -> Bool { path(of: tool) != nil }
 
-    /// Environment for child processes: the search paths, and Xcode when `xcode-select`
-    /// points at the Command Line Tools (which have no simctl).
+    /// Environment for child processes: the search paths, the folders the shell files move tools to, and Xcode
+    /// when `xcode-select` points at the Command Line Tools (which have no simctl).
     static let environment: [String: String] = {
         var env = ProcessInfo.processInfo.environment
+        // `npm cache clean` must clean the cache MacDust measured: the one `npm_config_cache` names in the shell files.
+        for name in ShellProfile.locationVariables where env[name] == nil {
+            if let value = ShellProfile.paths(of: name, home: home).first { env[name] = value }
+        }
         env["PATH"] = searchPaths.joined(separator: ":")
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
