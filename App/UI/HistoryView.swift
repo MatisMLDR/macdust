@@ -5,6 +5,9 @@ struct HistoryView: View {
     @Environment(ScanStore.self) private var store
     @State private var entries: [LogEntry] = []
     @State private var focusedID: LogEntry.ID?
+    @State private var putBackFailures: [String] = []
+    /// Bumped after a Put Back: what is still in the Trash is read again.
+    @State private var trashCheck = 0
 
     private var focused: LogEntry? { entries.first { $0.id == focusedID } ?? entries.first }
     private static let failure = Color(red: 0xD0 / 255, green: 0x3B / 255, blue: 0x3B / 255)
@@ -72,6 +75,7 @@ struct HistoryView: View {
                             Text(entry.message).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.secondaryText)
                                 .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        putBack(entry)
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -95,5 +99,34 @@ struct HistoryView: View {
             }
         }
         .task(id: store.cleanup?.finished) { entries = ActivityLog.load() }
+        .onChange(of: focusedID) { putBackFailures = [] }
+    }
+
+    /// What this cleanup moved to the Trash, and a Put Back button while some of it is still there.
+    @ViewBuilder private func putBack(_ entry: LogEntry) -> some View {
+        let trashed = entry.trashed ?? []
+        if !trashed.isEmpty {
+            let home = NSHomeDirectory()
+            let waiting = trashed.filter { _ = trashCheck; return TrashRestore.canPutBack($0, home: home) }
+            HStack(spacing: 10) {
+                Image(systemName: "trash").foregroundStyle(Theme.secondaryText)
+                Text(waiting.isEmpty
+                     ? String(localized: "Nothing of it is left in the Trash to put back.")
+                     : String(localized: "\(waiting.count) of \(trashed.count) item(s) still in the Trash."))
+                    .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                Spacer()
+                Button("Put Back", systemImage: "arrow.uturn.backward") {
+                    putBackFailures = store.putBack(entry, items: waiting)
+                    trashCheck += 1
+                    entries = ActivityLog.load()
+                }
+                .buttonStyle(GlassButtonStyle(compact: true))
+                .disabled(waiting.isEmpty)
+                .help("Moves them back where they were, like the Finder's Put Back.")
+            }
+            ForEach(putBackFailures, id: \.self) { failure in
+                Text(failure).font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
+            }
+        }
     }
 }

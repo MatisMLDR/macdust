@@ -80,4 +80,33 @@ nonisolated enum InstalledApps {
         }
         return apps
     }
+
+    /// Bundle IDs of the apps on this Mac: in the Applications folders (four levels down, for suites such as
+    /// `/Applications/Unity/Hub/Editor/<version>/Unity.app`), and those Spotlight knows elsewhere, and the running ones.
+    static func bundleIDs(home: String) -> Set<String> {
+        var bundles: [String] = []
+        func visit(_ dir: String, depth: Int) {
+            for name in DiskUsage.entries(dir) where !name.hasPrefix(".") {
+                let path = dir + "/" + name
+                if name.hasSuffix(".app") { bundles.append(path) } else if depth < 4, let info = DiskUsage.info(path),
+                    info.isDirectory, !info.isSymlink, (name as NSString).pathExtension.isEmpty {
+                    visit(path, depth: depth + 1)
+                }
+            }
+        }
+        for root in ["/Applications", home + "/Applications"] { visit(root, depth: 1) }
+        let spotlight = Process()
+        spotlight.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
+        spotlight.arguments = ["-0", "kMDItemContentType == 'com.apple.application-bundle'"]
+        let pipe = Pipe()
+        spotlight.standardOutput = pipe
+        spotlight.standardError = FileHandle.nullDevice
+        if (try? spotlight.run()) != nil {
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            spotlight.waitUntilExit()
+            bundles += String(decoding: data, as: UTF8.self).split(separator: "\0").map(String.init)
+        }
+        bundles += RunningProcesses.paths().compactMap { path in path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
+        return Set(bundles.compactMap { NSDictionary(contentsOfFile: $0 + "/Contents/Info.plist")?["CFBundleIdentifier"] as? String })
+    }
 }

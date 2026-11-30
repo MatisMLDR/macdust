@@ -1,6 +1,12 @@
 import Darwin
 import Foundation
 
+/// Where a path MacDust moved to the Trash went, for Put Back.
+nonisolated struct TrashedPath: Codable, Sendable, Hashable {
+    let original: String
+    let trashed: String
+}
+
 nonisolated struct LogEntry: Codable, Sendable, Identifiable, Hashable {
     var id = UUID()
     let date: Date
@@ -10,6 +16,47 @@ nonisolated struct LogEntry: Codable, Sendable, Identifiable, Hashable {
     let ok: Bool
     let freed: Int64
     let message: String
+    /// What went to the Trash (lines written before Put Back existed have none).
+    var trashed: [TrashedPath]? = nil
+}
+
+/// Moves what MacDust put in the Trash back where it was, like the Finder's Put Back.
+nonisolated enum TrashRestore {
+    /// A path inside a Trash: the home folder's, or a volume's `.Trashes/<uid>`.
+    static func isInTrash(_ path: String, home: String) -> Bool {
+        guard PathGuard.isStandard(path) else { return false }
+        return path.hasPrefix(home + "/.Trash/") || (path.hasPrefix("/Volumes/") && path.contains("/.Trashes/\(getuid())/"))
+    }
+
+    /// Still in the Trash, its old place free and that place's folder still there.
+    static func canPutBack(_ item: TrashedPath, home: String) -> Bool {
+        guard isInTrash(item.trashed, home: home), PathGuard.isStandard(item.original),
+              let info = DiskUsage.info(item.trashed), !info.isSymlink else { return false }
+        return !DiskUsage.exists(item.original) && DiskUsage.isDirectory((item.original as NSString).deletingLastPathComponent)
+    }
+
+    /// Puts back every item that can be; the others are listed with why not.
+    static func putBack(_ items: [TrashedPath], home: String = NSHomeDirectory()) -> (restored: [TrashedPath], failures: [String]) {
+        var restored: [TrashedPath] = []
+        var failures: [String] = []
+        for item in items {
+            guard DiskUsage.exists(item.trashed) else {
+                failures.append(String(localized: "\(DisplayPath.tilde(item.original, home: home)): no longer in the Trash"))
+                continue
+            }
+            guard canPutBack(item, home: home) else {
+                failures.append(String(localized: "\(DisplayPath.tilde(item.original, home: home)): its place is taken or its folder is gone"))
+                continue
+            }
+            do {
+                try FileManager.default.moveItem(atPath: item.trashed, toPath: item.original)
+                restored.append(item)
+            } catch {
+                failures.append("\(DisplayPath.tilde(item.original, home: home)): \(error.localizedDescription)")
+            }
+        }
+        return (restored, failures)
+    }
 }
 
 /// Every cleanup, one JSON object per line in `~/Library/Logs/MacDust.log`.

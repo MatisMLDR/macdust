@@ -17,16 +17,28 @@ nonisolated enum AppLanguage: String, CaseIterable, Sendable {
     var stored: [String]? { self == .system ? nil : [rawValue] }
 }
 
+/// An item the user asked MacDust to leave alone: no longer listed, never cleaned. Kept by its ID (stable across scans).
+nonisolated struct IgnoredItem: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let category: CategoryID
+    let detail: String
+}
+
 @Observable
 final class AppSettings {
     private enum Key {
         static let roots = "projectRoots", excluded = "excludedPaths", stale = "staleDays", transcripts = "transcriptDays"
+        static let ignored = "ignoredItems"
     }
 
     var projectRoots: [String] { didSet { defaults.set(projectRoots, forKey: Key.roots) } }
     var excludedPaths: [String] { didSet { defaults.set(excludedPaths, forKey: Key.excluded) } }
     var staleDays: Int { didSet { defaults.set(staleDays, forKey: Key.stale) } }
     var transcriptDays: Int { didSet { defaults.set(transcriptDays, forKey: Key.transcripts) } }
+    var ignoredItems: [IgnoredItem] {
+        didSet { defaults.set(try? JSONEncoder().encode(ignoredItems), forKey: Key.ignored) }
+    }
     /// Takes effect at the next launch: Bundle picks its localization once.
     var language: AppLanguage {
         didSet {
@@ -46,6 +58,7 @@ final class AppSettings {
         excludedPaths = defaults.stringArray(forKey: Key.excluded) ?? []
         staleDays = defaults.object(forKey: Key.stale) as? Int ?? 30
         transcriptDays = defaults.object(forKey: Key.transcripts) as? Int ?? 30
+        ignoredItems = defaults.data(forKey: Key.ignored).flatMap { try? JSONDecoder().decode([IgnoredItem].self, from: $0) } ?? []
         // The app's own domain only: `defaults.array(forKey:)` would also return macOS's global list.
         let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
         let chosen = AppLanguage(stored: own?[AppLanguage.key] as? [String])

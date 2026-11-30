@@ -45,8 +45,20 @@ nonisolated struct DockerScanner: CategoryScanner {
         return report
     }
 
+    /// `unix:///Users/me/.docker/run/docker.sock` is this Mac's engine; `tcp://`, `ssh://` an engine elsewhere.
+    static func isLocalEndpoint(_ host: String) -> Bool {
+        let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        return host.isEmpty || host.hasPrefix("unix://")
+    }
+
     private func docker(_ context: ScanContext) async -> ScanReport {
         guard ToolLocator.has("docker") else { return ScanReport() }
+        // The current context may point at a remote engine: pruning it would free nothing here.
+        let endpoint = await Shell.run("docker", ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], timeout: 10)
+        if endpoint.ok, !Self.isLocalEndpoint(endpoint.stdout) {
+            let host = endpoint.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ScanReport(notices: [Notice(text: String(localized: "Docker points to an engine on another machine (\(host)): its images and volumes are not on this Mac."))])
+        }
         guard await Self.engineAnswers() else {
             let canLaunch = FileManager.default.fileExists(atPath: "/Applications/Docker.app")
             var report = ScanReport(notices: [Notice(
@@ -59,7 +71,7 @@ nonisolated struct DockerScanner: CategoryScanner {
         var items: [Item]
         let verbose = await Shell.run("docker", ["system", "df", "-v", "--format", "{{json .}}"], timeout: 120)
         if let details = DockerDetails.parse(verbose.stdout) {
-            items = Self.items(details, context: context)
+            items = Self.items(details, context: context, builder: await Self.builderArguments())
         } else {
             items = await totals()
         }
@@ -93,7 +105,7 @@ nonisolated struct DockerScanner: CategoryScanner {
 
     /// One item per container, image and volume, so each can be picked. A container goes before the image and the
     /// volumes it uses (`cleanupPhase`); what a running container uses is shown without an action.
-    static func items(_ details: DockerDetails, context: ScanContext) -> [Item] {
+    static func items(_ details: DockerDetails, context: ScanContext, builder: [String] = [], now: Date = Date()) -> [Item] {
         let category = CategoryID.docker
         var items: [Item] = []
         let running = String(localized: "Running")
@@ -180,21 +192,54 @@ nonisolated struct DockerScanner: CategoryScanner {
             items.append(item)
         }
 
-        // Build cache entries are anonymous layers: one item, with what it holds.
-        let unused = details.buildCache.filter { !$0.inUse }
-        let reclaimable = unused.reduce(Int64(0)) { $0 + $1.size }
-        if reclaimable > 0 {
-            let kinds = Dictionary(grouping: unused, by: \.kind).map { kind, entries in
+        // Build cache entries are anonymous layers: grouped by age. What a week of builds used stays apart, so the
+        // next builds stay fast unless the user wants that room too.
+        let split = Self.buildCacheSplit(details.buildCache, now: now)
+        for (part, entries) in [("old", split.old), ("recent", split.recent)] where !entries.isEmpty {
+            let size = entries.reduce(Int64(0)) { $0 + $1.size }
+            guard size > 0 else { continue }
+            let kinds = Dictionary(grouping: entries, by: \.kind).map { kind, entries in
                 (kind, entries.count, entries.reduce(Int64(0)) { $0 + $1.size })
             }.sorted { $0.2 > $1.2 }
             let detail = kinds.map { "\(Self.cacheKindName($0.0, count: $0.1)) · \(Bytes.format($0.2))" }.joined(separator: ", ")
-            items.append(Item(id: "docker.buildcache", category: category, title: String(localized: "Build cache"),
-                              detail: detail, group: String(localized: "Build cache"), size: reclaimable,
-                              lastUsed: unused.compactMap(\.lastUsed).max(), safety: .safe,
-                              action: .run([Command("docker", ["builder", "prune", "--all", "--force"])]),
-                              note: String(localized: "\(unused.count) layers kept to speed up docker build. The next build is slower. Cache in use by a running build stays.")))
+            let old = part == "old"
+            var item = Item(id: old ? "docker.buildcache" : "docker.buildcache.recent", category: category,
+                            title: old ? String(localized: "Build cache unused for a week") : String(localized: "Recent build cache"),
+                            detail: detail, group: String(localized: "Build cache"), size: size,
+                            lastUsed: entries.compactMap(\.lastUsed).max(), safety: old ? .safe : .review,
+                            action: .run([Command("docker", ["builder", "prune", "--force"] + builder
+                                + (old ? ["--filter", "until=168h"] : ["--all"]))]),
+                            note: old
+                                ? String(localized: "\(entries.count) layers no build used for a week. Layers of this week's builds stay, so they stay fast.")
+                                : String(localized: "\(entries.count) layers used by this week's builds: the next builds are slower. Also removes the older layers if they are still there. Cache in use by a running build stays."))
+            item.cleanupPhase = old ? 3 : 4
+            items.append(item)
         }
         return items
+    }
+
+    /// Unused cache entries: not used for 168 hours (what `--filter until=168h` prunes), and the others.
+    static func buildCacheSplit(_ entries: [DockerDetails.CacheEntry], now: Date) -> (old: [DockerDetails.CacheEntry], recent: [DockerDetails.CacheEntry]) {
+        let unused = entries.filter { !$0.inUse }
+        let cutoff = now.addingTimeInterval(-168 * 3_600)
+        return (unused.filter { ($0.lastUsed ?? .distantPast) < cutoff }, unused.filter { ($0.lastUsed ?? .distantPast) >= cutoff })
+    }
+
+    /// `--builder <context>`: the build cache `docker system df` measured is the one of the engine the context points
+    /// to, while `docker builder prune` follows the selected buildx builder (maybe a container or a remote one).
+    /// Empty when this docker has no buildx flag or the context name is odd.
+    static func builderArguments() async -> [String] {
+        let help = await Shell.run("docker", ["builder", "prune", "--help"], timeout: 10)
+        guard help.stdout.contains("--builder") else { return [] }
+        let context = await Shell.run("docker", ["context", "show"], timeout: 10)
+        let name = context.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard context.ok, Self.isContextName(name) else { return [] }
+        return ["--builder", name]
+    }
+
+    static func isContextName(_ name: String) -> Bool {
+        guard let first = name.first, first.isLetter || first.isNumber else { return false }
+        return name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
     }
 
     /// BuildKit's cache record types, by what they hold.

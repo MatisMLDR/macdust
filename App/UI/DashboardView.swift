@@ -45,7 +45,7 @@ struct DashboardView: View {
                     Text(Bytes.format(ScanStore.total(actionable)))
                         .font(.system(size: 40, weight: .bold)).monospacedDigit()
                         .contentTransition(.numericText())
-                    if store.isScanning { ThinSpinner(size: 15).transition(.opacity) }
+                    if store.isScanning { ProgressView().controlSize(.small).transition(.opacity) }
                 }
                 .animation(.easeOut(duration: 0.3), value: store.isScanning)
                 Text("\(actionable.count) items in \(categories.filter { $0.1 > 0 }.count) categories")
@@ -78,7 +78,7 @@ struct DashboardView: View {
                                 Spacer()
                                 if let state = store.states[category], state.scannedAt != nil {
                                     // Results of the last launch (or of the last scan) stay shown while it runs again.
-                                    if state.scanning { ThinSpinner(size: 10) }
+                                    if state.scanning { ProgressView().controlSize(.small) }
                                     Text(total > 0 ? Bytes.format(total) : "—")
                                         .font(.system(size: 13, weight: .medium)).monospacedDigit()
                                         .foregroundStyle(Theme.secondaryText)

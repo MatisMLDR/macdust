@@ -10,6 +10,8 @@ nonisolated struct CleanOutcome: Sendable, Identifiable {
     let message: String
     /// Stop was pressed: the item was left alone (empty message) or interrupted part way.
     var stopped = false
+    /// Where the paths moved to the Trash went.
+    var trashed: [TrashedPath] = []
 }
 
 /// What the running cleanup is doing, for the progress sheet.
@@ -75,7 +77,7 @@ nonisolated enum Cleaner {
         if outcome.stopped && outcome.message.isEmpty { return outcome }
         ActivityLog.append(LogEntry(date: Date(), category: item.category.rawValue, title: item.title,
                                     action: describe(item.action), ok: outcome.ok, freed: outcome.freed,
-                                    message: outcome.message))
+                                    message: outcome.message, trashed: outcome.trashed.isEmpty ? nil : outcome.trashed))
         return outcome
     }
 
@@ -98,6 +100,8 @@ nonisolated enum Cleaner {
         guard let real = realpath(path, nil) else { return "cannot resolve the path" }
         defer { free(real) }
         if String(cString: real) != path { return "goes through a symbolic link" }
+        // FileManager crosses into a volume mounted inside the tree (a disk image, a network share): never.
+        if DiskUsage.mountPoints().contains(where: { $0.hasPrefix(path + "/") }) { return "holds a mounted volume" }
         if let missing = item.markers.first(where: { !DiskUsage.exists($0) }) {
             return "\((missing as NSString).lastPathComponent) is gone: no longer a build folder"
         }
@@ -108,6 +112,7 @@ nonisolated enum Cleaner {
                                stop: LockedBox<Bool>) -> CleanOutcome {
         var failures: [String] = []
         var done = 0
+        var trashed: [TrashedPath] = []
         for (index, path) in paths.enumerated() {
             if stop.value {
                 guard index > 0 else { return CleanOutcome(itemID: item.id, ok: false, freed: 0, message: "", stopped: true) }
@@ -115,7 +120,7 @@ nonisolated enum Cleaner {
                 let left = paths.count - index
                 let message = String(localized: "Stopped: \(done) of \(paths.count) done, \(left) left untouched.")
                     + (failures.isEmpty ? "" : "\n" + failures.joined(separator: "\n"))
-                return CleanOutcome(itemID: item.id, ok: false, freed: freed, message: message, stopped: true)
+                return CleanOutcome(itemID: item.id, ok: false, freed: freed, message: message, stopped: true, trashed: trashed)
             }
             monitor.begin(DisplayPath.tilde(path, home: home), number: index + 1, of: paths.count)
             if let reason = refusal(path, of: item, home: home) {
@@ -125,7 +130,9 @@ nonisolated enum Cleaner {
             guard DiskUsage.exists(path) else { done += 1; continue }
             do {
                 if toTrash {
-                    try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+                    var resulting: NSURL?
+                    try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &resulting)
+                    if let inTrash = resulting?.path { trashed.append(TrashedPath(original: path, trashed: inTrash)) }
                 } else {
                     try remove(path, monitor: monitor)
                 }
@@ -138,7 +145,7 @@ nonisolated enum Cleaner {
         let freed = paths.isEmpty ? 0 : item.size * Int64(done) / Int64(paths.count)
         let verb = toTrash ? "Moved to the Trash" : "Deleted"
         let message = ok ? "\(verb): \(done) item(s)." : failures.joined(separator: "\n")
-        return CleanOutcome(itemID: item.id, ok: ok, freed: freed, message: message)
+        return CleanOutcome(itemID: item.id, ok: ok, freed: freed, message: message, trashed: trashed)
     }
 
     /// Deletes a tree. Read-only folders (Go modules, some packages) are made writable first.

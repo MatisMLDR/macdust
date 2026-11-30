@@ -35,18 +35,18 @@ check. It reads your shell profile to find tools and caches moved to custom plac
 
 | Area | What MacDust lists |
 | --- | --- |
-| **Xcode** | DerivedData (one item per project, with its Build, Index and Packages share), iOS / watchOS / tvOS / visionOS Device Support, Archives, SwiftUI previews and playgrounds, Metal toolchain, device logs, Xcode caches, old copies of Xcode |
-| **iOS simulators** | Simulator runtimes (marked *Outdated* or *Unusable*), each simulator with its size, unavailable devices, test devices and parallel-testing clones, CoreSimulator caches and logs |
-| **Android** | SDK packages (system images, build tools, platforms, NDK), emulators (AVD), Gradle caches and wrapper distributions, Kotlin/Native, data folders of old Android Studio versions |
-| **Docker and VMs** | Each Docker container, image and volume, the build cache; Lima, Colima, Podman and Tart virtual machines. Works with Docker Desktop, OrbStack and Rancher Desktop |
-| **Package managers** | npm, pnpm, Yarn, Bun, Deno, Corepack, pip, uv, Poetry, conda, Homebrew, CocoaPods, Carthage, Swift Package Manager, Cargo, Go, Maven, sbt, Coursier, Composer, Bundler, NuGet, Dart / Flutter pub, Cabal, Stack, GHCup, pre-commit, Playwright and Cypress browsers, Electron downloads |
+| **Xcode** | DerivedData (one item per project, with its Build, Index and Packages share), iOS / watchOS / tvOS / visionOS Device Support, Archives, SwiftUI previews and playgrounds, Metal toolchain, device logs, Xcode caches, the clang and Swift module cache of builds outside Xcode, unsaved Instruments recordings, old copies of Xcode |
+| **iOS simulators** | Simulator runtimes (marked *Outdated* or *Unusable*), each simulator with its size, unavailable devices, test devices and parallel-testing clones, caches inside shut-down simulators, CoreSimulator caches and logs |
+| **Android** | SDK packages (system images, build tools, platforms, NDK), emulators (AVD), Gradle caches, wrapper distributions and daemon leftovers, Kotlin/Native, data folders of old Android Studio versions |
+| **Docker and VMs** | Each Docker container, image and volume, the build cache (what no build used for a week, apart from this week's); Lima, Colima, Podman and Tart virtual machines. Works with Docker Desktop, OrbStack and Rancher Desktop |
+| **Package managers** | npm, pnpm, Yarn, Bun, Deno, Corepack, pip, uv, Poetry, conda, Homebrew, CocoaPods, Carthage, Swift Package Manager, Cargo, Go, Maven, sbt, Coursier, Composer, Bundler, NuGet, Dart / Flutter pub, Cabal, Stack, GHCup, opam, Hex, CPAN, Expo, pre-commit, kubectl, SonarQube, Playwright and Cypress browsers, Electron downloads, mise, pyenv and rbenv downloads, unused Nix store paths |
 | **Toolchains** | Old versions installed with nvm, fnm, Volta, pyenv, uv, rbenv, rustup, SDKMAN, FVM, asdf and mise, old JDKs and Go versions. The version you use by default is never offered |
-| **Project build folders** | `node_modules`, `build`, `.build`, `target`, `Pods`, `DerivedData`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.vite`, `.expo`, `.venv`, `__pycache__`, `.gradle`, `.dart_tool`, `.terraform`, `cmake-build-*`, Unity and Unreal caches… matched only beside their project file, with *Untouched for N days* badges. Searched in every home folder that holds projects, or in the folders you pick |
-| **App caches** | Chrome, Slack, Discord, Figma, Teams, Cursor, VS Code extensions, JetBrains IDEs, Zed, Spotify, Zoom, DaVinci Resolve and any Electron app; data left by removed apps |
-| **AI tools** | Claude Code transcripts, caches and old versions; Codex sessions, logs and caches |
+| **Project build folders** | `node_modules`, `build`, `.build`, `target`, `Pods`, `DerivedData`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.vite`, `.expo`, `.venv`, `__pycache__`, `.gradle`, `.dart_tool`, `.terraform`, `.terragrunt-cache`, `.nox`, `cmake-build-*`, Unity and Unreal caches… matched only beside their project file, with *Untouched for N days* badges. Searched in every home folder that holds projects, or in the folders you pick, and in coding agents' worktrees |
+| **App caches** | Chrome (all channels), Edge, Brave, Arc, Dia, Comet, Opera, Orion, Safari, Slack, Discord, Figma, Teams, Cursor, VS Code extensions, JetBrains IDEs and old Toolbox builds, Zed, Spotify, Zoom, DaVinci Resolve, Adobe media cache, Steam, Battle.net, Minecraft and any Electron app; Metal shader caches; caches of sandboxed apps and shared app containers; data left by removed apps |
+| **AI tools** | Claude Code transcripts, caches and old versions; Codex sessions, logs and caches; old versions of Cursor Agent, GitHub Copilot CLI, Claude Desktop's Claude Code, Codex's app server and agent-browser's Chrome |
 | **AI models** | Ollama, LM Studio, Hugging Face hub, llama.cpp, Whisper, Draw Things, DiffusionBee, PyTorch Hub, Chrome's on-device model, and models saved anywhere in your home folder: `hf download --local-dir` folders, Git clones of Hugging Face repositories, transformers / MLX / diffusers folders, `.gguf` and `.safetensors` files |
-| **Installers and backups** | `.dmg`, `.pkg`, `.xip`, `.ipsw`, `.iso`, `.apk` and `.ipa` files in Downloads, iPhone and iPad backups, device software updates |
-| **System** | Trash, app logs, crash reports |
+| **Installers and backups** | `.dmg`, `.pkg`, `.xip`, `.ipsw`, `.iso`, `.apk` and `.ipa` files and unfinished downloads in Downloads, macOS installers kept after an upgrade, iPhone and iPad backups, device software updates and Apple Configurator firmware, Mail attachments you opened and never edited |
+| **System** | Trash, app logs and crash reports older than a week |
 
 It also shows the **memory used by running developer tools**: simulators, emulators, VMs and IDEs.
 
@@ -65,11 +65,16 @@ It also shows the **memory used by running developer tools**: simulators, emulat
   `docker builder prune`, `brew cleanup`, `npm cache clean`, `uv cache clean`, `ollama rm`… Commands run without a
   shell, and never with `sudo`.
 - **Strict path checks.** A folder is deleted only if it sits inside the place it was found in, is not a symbolic link,
-  is the same file as during the scan, and is never your home, Library, Documents, Desktop, a `.git` folder or a
-  Claude Code memory folder. Project folders are matched only beside their project file (`package.json`, `Podfile`,
-  `Cargo.toml`…), and checked again just before deletion.
-- **Real sizes.** pnpm's `node_modules` are hard links to its store: MacDust counts only what deleting would free.
-- **Busy items wait.** An app's cache is blocked while the app runs; the uv cache while a `uv` process runs.
+  is the same file as during the scan, holds no mounted volume, and is never your home, Library, Documents, Desktop,
+  Pictures, Music, Movies, a photo or music library, a `.git` folder or a Claude Code memory folder. Project folders
+  are matched only beside their project file (`package.json`, `Podfile`, `Cargo.toml`…), and checked again just before
+  deletion. A build folder that Git tracks files in, or that holds another repository, is never offered.
+- **Real sizes.** pnpm's `node_modules` are hard links to its store, and pnpm and Bun clone files on APFS: MacDust
+  counts only what deleting would free.
+- **Busy items wait.** An app's cache is blocked while the app runs; the uv cache while a `uv` process runs; a
+  `node_modules` while a dev server runs from it; npx's cache while an MCP server runs from it.
+- **Ignore and Put Back.** Ignore an item, or add a folder to *Never touch* in Settings, and MacDust no longer lists
+  or cleans it. What a cleanup moved to the Trash can be put back from the History page.
 - **Stop at any time.** A running command is interrupted like Ctrl-C; a folder being deleted is finished first, so no
   project is left half deleted.
 - **History.** Every cleanup is logged in `~/Library/Logs/MacDust.log` and shown on the History page.
@@ -93,7 +98,8 @@ The app is signed with a Developer ID and notarized by Apple.
 ## Permissions
 
 **Full Disk Access** is optional. Without it, MacDust skips what macOS protects: the Trash, installers in Downloads,
-iPhone backups, Docker Desktop's disk image and the data of sandboxed apps. Grant it in
+iPhone backups, Docker Desktop's disk image, Safari's cache, Mail attachments, and the data of sandboxed apps and
+shared app containers. Grant it in
 **System Settings › Privacy & Security › Full Disk Access**, or from MacDust's Settings.
 
 ## Language

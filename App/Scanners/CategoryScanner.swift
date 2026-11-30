@@ -51,6 +51,8 @@ nonisolated struct Candidate: Sendable {
     var knownSize: Int64? = nil
     var minSize: Int64 = 1_000_000
     var sizeIsEstimate = false
+    /// Data of a removed app: refused at cleanup if an app with this bundle ID is installed again.
+    var absentApp: String? = nil
 }
 
 nonisolated enum Measure {
@@ -91,7 +93,7 @@ nonisolated enum Measure {
         }
         var note = candidate.note
         if allocated > size + 10_000_000, allocated > size * 3 / 2 {
-            let shared = String(localized: "\(Bytes.format(allocated - size)) is hard-linked from elsewhere and stays on disk.")
+            let shared = String(localized: "\(Bytes.format(allocated - size)) is shared with files elsewhere (hard links or APFS clones) and stays on disk.")
             note = [note, shared].compactMap { $0 }.joined(separator: " ")
         }
         let detail = candidate.detail ?? present.map { DisplayPath.tilde($0) }.first ?? ""
@@ -104,7 +106,17 @@ nonisolated enum Measure {
                     roots: candidate.roots ?? Array(Set(present.map { ($0 as NSString).deletingLastPathComponent })),
                     fingerprints: fingerprints, markers: candidate.markers, sizeIsEstimate: candidate.sizeIsEstimate)
         item.locations = present
+        item.absentApp = candidate.absentApp
         return item
+    }
+
+    /// True when something in `path` (the folder itself, or any file or folder inside) changed after `date`. Stops at
+    /// the first one; links are not followed.
+    static func changed(_ path: String, since date: Date) -> Bool {
+        guard let info = DiskUsage.info(path), !info.isSymlink else { return false }
+        if info.modified > date { return true }
+        guard info.isDirectory else { return false }
+        return DiskUsage.entries(path).contains { changed(path + "/" + $0, since: date) }
     }
 
     /// Child folders of `dir` (no links), full paths.

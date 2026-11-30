@@ -48,10 +48,10 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .packages: String(localized: "Caches of Homebrew, npm, pnpm, Yarn, pip, uv, Poetry, conda, CocoaPods, SwiftPM, Go, Cargo…")
         case .toolchains: String(localized: "Old versions of Node, Python, Ruby, Rust, Java, Flutter and Swift installed side by side.")
         case .projects: String(localized: "node_modules, builds and other generated folders in your projects.")
-        case .apps: String(localized: "Caches of browsers, editors, Electron apps and other apps, and data of removed apps.")
-        case .aiTools: String(localized: "Claude Code and Codex caches, old transcripts, sessions and versions, for every config folder.")
+        case .apps: String(localized: "Caches of browsers, editors, Electron apps, games and other apps, and data of removed apps.")
+        case .aiTools: String(localized: "Claude Code and Codex caches, old transcripts, sessions and versions for every config folder, and old builds of other agent tools.")
         case .aiModels: String(localized: "Downloaded models: Hugging Face, Ollama, LM Studio, Whisper, FluidAudio, llama.cpp, Chrome…")
-        case .files: String(localized: "Installers in Downloads, iPhone and iPad backups, and device software updates.")
+        case .files: String(localized: "Installers and unfinished downloads, macOS installers, iPhone and iPad backups, device software and opened Mail attachments.")
         case .system: String(localized: "Trash, logs and crash reports.")
         }
     }

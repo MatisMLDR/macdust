@@ -365,6 +365,7 @@ struct CategoryView: View {
 
 /// One line of the list: checkbox, icon, name, safety and size.
 struct ItemRow: View {
+    @Environment(ScanStore.self) private var store
     let item: Item
     let isChecked: Binding<Bool>
     let selectable: Bool
@@ -408,6 +409,7 @@ struct ItemRow: View {
             if !item.finderPaths.isEmpty {
                 Button("Show in Finder", systemImage: "folder") { Finder.reveal(item.finderPaths) }
             }
+            Button("Ignore", systemImage: "eye.slash") { store.ignore(item) }
         }
     }
 }
@@ -444,6 +446,9 @@ struct ItemDetailCard: View {
                 }
                 HStack(spacing: 8) {
                     if !item.finderPaths.isEmpty { RevealButton(paths: item.finderPaths) }
+                    Button("Ignore", systemImage: "eye.slash") { store.ignore(item) }
+                        .buttonStyle(GlassButtonStyle(compact: true))
+                        .help("MacDust stops listing it and never cleans it. Show it again in Settings.")
                     if let app = store.blockingApp(for: item) {
                         if app.canQuit {
                             Button("Quit \(app.name)") { store.quit(app) }.buttonStyle(GlassButtonStyle(compact: true))

@@ -34,13 +34,15 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         var estimate = false
         /// The tool waits while one of these runs.
         var blockedBy: AppRef? = nil
+        /// Programs run from the folder itself (`npx` MCP servers): the item waits while one runs.
+        var usedInPlace = false
     }
 
     /// `~/Library/Caches` folders this category owns: `AppCacheScanner` skips them.
     static let libraryCaches: Set<String> = [
         "Homebrew", "pip", "pnpm", "Yarn", "node-gyp", "ms-playwright", "org.swift.swiftpm", "CocoaPods",
         "org.carthage.CarthageKit", "go-build", "typescript", "electron", "electron-builder", "deno", "bun",
-        "pypoetry", "composer", "Coursier", "Cypress",
+        "pypoetry", "composer", "Coursier", "Cypress", "mise",
     ]
 
     static func entries() -> [Entry] {
@@ -48,7 +50,10 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         return [
             Entry(id: "npm", title: "npm", paths: [Place(".npm/_cacache", ("npm_config_cache", "/_cacache"), ("NPM_CONFIG_CACHE", "/_cacache"))], safety: .safe, tool: "npm",
                   command: ["cache", "clean", "--force"], note: rebuilt),
-            Entry(id: "npx", title: String(localized: "npx packages"), paths: [Place(".npm/_npx", ("npm_config_cache", "/_npx"), ("NPM_CONFIG_CACHE", "/_npx"))], safety: .safe, note: rebuilt),
+            // MCP servers started with `npx -y …` run from this folder for as long as their client is open.
+            Entry(id: "npx", title: String(localized: "npx packages"), paths: [Place(".npm/_npx", ("npm_config_cache", "/_npx"), ("NPM_CONFIG_CACHE", "/_npx"))], safety: .safe,
+                  note: String(localized: "Downloaded again by the next npx command. Programs started with npx (MCP servers…) run from here: close them first."),
+                  usedInPlace: true),
             Entry(id: "npm-logs", title: String(localized: "npm logs"), paths: [Place(".npm/_logs", ("npm_config_cache", "/_logs"), ("NPM_CONFIG_CACHE", "/_logs"))], safety: .safe,
                   note: String(localized: "Old npm debug logs.")),
             Entry(id: "pnpm", title: String(localized: "pnpm store"), paths: [Place("Library/pnpm/store", ("PNPM_HOME", "/store"), ("XDG_DATA_HOME", "/pnpm/store"))], safety: .safe,
@@ -58,10 +63,13 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                   note: rebuilt),
             Entry(id: "yarn", title: "Yarn", paths: [Place("Library/Caches/Yarn", ("YARN_CACHE_FOLDER", ""))], safety: .safe, tool: "yarn",
                   command: ["cache", "clean"], note: rebuilt),
-            Entry(id: "yarn-berry", title: "Yarn Berry", paths: [Place(".yarn/berry/cache", ("YARN_GLOBAL_FOLDER", "/cache"))], safety: .safe, note: rebuilt),
+            // Plug'n'Play projects read their packages straight from this cache (Yarn 4's global cache).
+            Entry(id: "yarn-berry", title: "Yarn Berry", paths: [Place(".yarn/berry/cache", ("YARN_GLOBAL_FOLDER", "/cache"))], safety: .review,
+                  note: String(localized: "Plug'n'Play projects load their packages from this cache: run yarn install in them again afterwards.")),
             Entry(id: "bun", title: "Bun", paths: [Place(".bun/install/cache", ("BUN_INSTALL_CACHE_DIR", ""), ("BUN_INSTALL", "/install/cache"))], safety: .safe, tool: "bun",
                   command: ["pm", "cache", "rm"], note: rebuilt),
-            Entry(id: "node-gyp", title: String(localized: "node-gyp headers"), paths: ["Library/Caches/node-gyp"],
+            // `~/.node-gyp` is where node-gyp kept the headers before it moved them to the Caches folder.
+            Entry(id: "node-gyp", title: String(localized: "node-gyp headers"), paths: ["Library/Caches/node-gyp", ".node-gyp"],
                   safety: .safe, note: rebuilt),
             Entry(id: "corepack", title: "Corepack", paths: [Place(".cache/node/corepack", ("COREPACK_HOME", ""), ("XDG_CACHE_HOME", "/node/corepack"))], safety: .safe, note: rebuilt),
             Entry(id: "pip", title: "pip", paths: [Place("Library/Caches/pip", ("PIP_CACHE_DIR", ""))], safety: .safe, tool: "pip3",
@@ -88,9 +96,14 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                           Place(".cargo/registry/src", ("CARGO_HOME", "/registry/src")),
                           Place(".cargo/git/checkouts", ("CARGO_HOME", "/git/checkouts"))], safety: .safe,
                   note: rebuilt),
-            Entry(id: "maven", title: "Maven", paths: [".m2/repository"], safety: .review, note: rebuilt),
-            Entry(id: "pub", title: String(localized: "Dart / Flutter pub"), paths: [Place(".pub-cache", ("PUB_CACHE", ""))], safety: .review,
-                  note: rebuilt),
+            // `mvn install` puts the user's own builds here too: they come back only from their sources.
+            Entry(id: "maven", title: "Maven", paths: [".m2/repository"], safety: .caution,
+                  note: String(localized: "Downloaded again by the next build. Artifacts you installed yourself with mvn install come back only from their sources: goes to the Trash.")),
+            // Never all of `.pub-cache`: `bin` and `global_packages` are tools installed with `dart pub global activate`,
+            // and older Dart kept the pub.dev login (`credentials.json`) there.
+            Entry(id: "pub", title: String(localized: "Dart / Flutter pub"),
+                  paths: ["hosted", "git", "_temp"].map { Place(".pub-cache/" + $0, ("PUB_CACHE", "/" + $0)) }, safety: .review,
+                  note: String(localized: "Packages downloaded again by the next pub get. Tools installed with pub global activate stay.")),
             Entry(id: "puppeteer", title: String(localized: "Puppeteer browsers"), paths: [Place(".cache/puppeteer", ("PUPPETEER_CACHE_DIR", ""))],
                   safety: .review, note: String(localized: "Downloaded again by the next npm install of Puppeteer.")),
             Entry(id: "prisma", title: String(localized: "Prisma engines"), paths: [".cache/prisma"], safety: .safe,
@@ -127,6 +140,32 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             Entry(id: "ghcup", title: "GHCup", paths: [Place(".ghcup/cache", ("GHCUP_INSTALL_BASE_PREFIX", "/.ghcup/cache"))], safety: .safe, note: rebuilt),
             Entry(id: "terraform", title: String(localized: "Terraform plugins"), paths: [Place(".terraform.d/plugin-cache", ("TF_PLUGIN_CACHE_DIR", ""))],
                   safety: .safe, note: String(localized: "Providers downloaded again by terraform init.")),
+            // Expo's global caches: Expo Go builds, APKs, simulator apps, templates. `state.json` (the session) stays.
+            Entry(id: "expo", title: String(localized: "Expo caches"),
+                  paths: ["expo-go", "android-apk-cache", "ios-simulator-app-cache", "native-modules-cache", "schema-cache",
+                          "template-cache", "versions-cache"].map { Place(stringLiteral: ".expo/" + $0) },
+                  safety: .safe, note: String(localized: "Expo Go builds, apps and templates, downloaded again by Expo when it needs them.")),
+            Entry(id: "mise", title: String(localized: "mise downloads"), paths: [Place("Library/Caches/mise", ("MISE_CACHE_DIR", ""))],
+                  safety: .safe, tool: "mise", command: ["cache", "clear"], note: rebuilt),
+            Entry(id: "pyenv-cache", title: String(localized: "pyenv downloads"), paths: [Place(".pyenv/cache", ("PYENV_ROOT", "/cache"))],
+                  safety: .safe, note: String(localized: "Python source archives kept after building a version. Installed versions stay.")),
+            Entry(id: "rbenv-cache", title: String(localized: "rbenv downloads"), paths: [Place(".rbenv/cache", ("RBENV_ROOT", "/cache"))],
+                  safety: .safe, note: String(localized: "Ruby source archives kept after building a version. Installed versions stay.")),
+            Entry(id: "opam", title: String(localized: "opam downloads"), paths: [Place(".opam/download-cache", ("OPAMROOT", "/download-cache"))],
+                  safety: .safe, note: rebuilt),
+            Entry(id: "gem-specs", title: String(localized: "RubyGems index"), paths: [Place(".gem/specs", ("GEM_SPEC_CACHE", ""))],
+                  safety: .safe, note: rebuilt),
+            Entry(id: "cpan", title: String(localized: "CPAN build folders"), paths: [".cpan/build"], safety: .safe,
+                  note: String(localized: "Perl modules unpacked to build them. Installed modules and downloaded sources stay.")),
+            Entry(id: "hex", title: String(localized: "Hex cache"), paths: [Place(".hex/cache", ("HEX_HOME", "/cache"))], safety: .safe,
+                  note: rebuilt),
+            Entry(id: "kube", title: String(localized: "kubectl cache"), paths: [".kube/cache/discovery", ".kube/cache/http"],
+                  safety: .safe, note: String(localized: "API descriptions cached by kubectl, fetched again at the next command.")),
+            Entry(id: "sonar", title: String(localized: "SonarQube scanner cache"), paths: [".sonar/cache"], safety: .safe,
+                  note: String(localized: "Analyzers downloaded again by the next scan. Certificates in .sonar/ssl stay.")),
+            Entry(id: "cloud-logs", title: String(localized: "Cloud CLI logs"),
+                  paths: [Place(".config/gcloud/logs", ("CLOUDSDK_CONFIG", "/logs")), Place(".azure/logs", ("AZURE_CONFIG_DIR", "/logs"))],
+                  safety: .safe, note: String(localized: "Command logs of gcloud and az.")),
         ]
     }
 
@@ -136,7 +175,7 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             var paths = entry.paths.map { $0.path(context) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             var roots: [String]? = nil
             let toolPresent = entry.tool.map(ToolLocator.has) ?? false
-            let method: Candidate.Method
+            var method: Candidate.Method
             if let tool = entry.tool, toolPresent {
                 method = .commands([Command(tool, entry.command)])
             } else if entry.removableWithoutTool {
@@ -148,10 +187,17 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             if case .none = method, let tool = entry.tool {
                 note += " " + String(localized: "\(tool) was not found: nothing to run.")
             }
+            // A variable in the shell files may point a cache at a folder that holds other things: tools such as
+            // uv, yarn or go empty their whole cache folder.
+            if let unsafe = paths.first(where: { Self.isUnsafeCacheFolder($0, home: context.home) }) {
+                method = .none
+                note = String(localized: "Its folder, \(DisplayPath.tilde(unsafe, home: context.home)), is not only a cache: MacDust leaves it alone.")
+            }
+            let blockedBy = entry.usedInPlace ? AppRef(name: entry.title, folders: paths) : entry.blockedBy
             if case .remove = method { (paths, roots) = Self.deletable(paths, home: context.home) }
             candidates.append(Candidate(id: "pkg.\(entry.id)", category: category, title: entry.title, paths: paths,
                                         safety: entry.safety, method: method, note: note,
-                                        blockedBy: entry.blockedBy, roots: roots, sizeIsEstimate: entry.estimate))
+                                        blockedBy: blockedBy, roots: roots, sizeIsEstimate: entry.estimate))
         }
         candidates += playwright(context)
         candidates += cypress(context)
@@ -160,7 +206,42 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         candidates += dartServer(context)
         var items = await Measure.items(candidates)
         items += await homebrew(context)
+        items += await nix()
         return ScanReport(items: items)
+    }
+
+    /// Store paths that no profile, generation or GC root uses. `nix-store --gc` deletes only those: rollback
+    /// generations stay (never `nix-collect-garbage -d`). The store is outside home: the command does the work.
+    private func nix() async -> [Item] {
+        guard ToolLocator.has("nix-store") else { return [] }
+        let dead = await Shell.run("nix-store", ["--gc", "--print-dead"], timeout: 300)
+        guard dead.ok else { return [] }
+        let paths = Self.nixDeadPaths(dead.stdout)
+        guard !paths.isEmpty else { return [] }
+        // Files deduplicated by `nix-store --optimise` are hard links into /nix/store/.links: an upper bound.
+        let size = await Parallel.map(paths) { DiskUsage.measure($0)?.allocated ?? 0 }.reduce(0, +)
+        guard size >= 1_000_000 else { return [] }
+        var item = Item(id: "pkg.nix", category: category, title: String(localized: "Unused Nix store paths"),
+                        detail: String(localized: "\(paths.count) store path(s) nothing refers to"), size: size, safety: .review,
+                        action: .run([Command("nix-store", ["--gc"], timeout: 1800)]),
+                        note: String(localized: "Deleted by nix-store --gc. Your profiles and their rollback generations stay."))
+        item.sizeIsEstimate = true
+        return [item]
+    }
+
+    /// `nix-store --gc --print-dead`: one `/nix/store/<hash>-<name>` per line, after a header on stderr.
+    static func nixDeadPaths(_ output: String) -> [String] {
+        output.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.hasPrefix("/nix/store/") && $0.count > 11 && !$0.dropFirst(11).contains("/") }
+    }
+
+    /// A cache folder MacDust must not empty: a protected one (Documents, Developer…, or inside them), a visible folder
+    /// right in home (`~/Projects`), or one holding a Git repository.
+    static func isUnsafeCacheFolder(_ path: String, home: String) -> Bool {
+        let parent = (path as NSString).deletingLastPathComponent
+        if PathGuard.isProtected(path, home: home) || path == home || !path.hasPrefix(home + "/") { return true }
+        if parent == home, !(path as NSString).lastPathComponent.hasPrefix(".") { return true }
+        return DiskUsage.exists(path + "/.git")
     }
 
     /// A folder right in the home folder (`~/.pub-cache`, or where a variable moved a cache) cannot have the home

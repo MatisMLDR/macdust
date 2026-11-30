@@ -28,8 +28,8 @@ targets:
       properties:
         CFBundleDisplayName: MacDust
         CFBundleLocalizations: [en, fr]
-        CFBundleShortVersionString: "1.1.0"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "1.2.0"
+        CFBundleVersion: "3"
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: "Copyright © 2026 Matis MLDR"
     settings:

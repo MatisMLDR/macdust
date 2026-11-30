@@ -69,6 +69,7 @@ nonisolated struct SimulatorScanner: CategoryScanner {
 
     func scan(_ context: ScanContext) async -> ScanReport {
         guard ToolLocator.developerDir() != nil else { return ScanReport() }
+        guard await ToolLocator.xcodeIsReady() else { return ScanReport(notices: [Self.firstLaunchNotice]) }
         let deviceResult = await Shell.run("xcrun", ["simctl", "list", "-j", "devices"], timeout: 60)
         guard deviceResult.ok, let list = try? JSONDecoder().decode(SimDeviceList.self, from: Data(deviceResult.stdout.utf8))
         else {
@@ -99,8 +100,37 @@ nonisolated struct SimulatorScanner: CategoryScanner {
                       note: String(localized: "Copies of simulators made by parallel testing. Xcode makes them again at the next parallel test run."),
                       roots: [context.path("Library/Developer")]),
         ]
-        items += await Measure.items(cacheCandidates)
+        items += await Measure.items(cacheCandidates + deviceCaches(list))
         return ScanReport(items: items)
+    }
+
+    static var firstLaunchNotice: Notice {
+        Notice(text: String(localized: "Open Xcode once to finish its setup: until then, simulators cannot be listed without an administrator password."))
+    }
+
+    /// Folders inside a simulator that hold only what it downloads or writes as it runs: assets (voices, fonts,
+    /// models), unified logs, the apps' caches, temporary files. Never `Containers` (the apps and their data).
+    static let deviceCacheNames = ["Library/Caches", "private/var/MobileAsset/AssetsV2", "var/db/diagnostics",
+                                     "var/db/uuidtext", "tmp"]
+
+    /// The contents of those folders in every shut-down simulator: the folders stay.
+    static func deviceCacheFolders(_ list: SimDeviceList) -> [String] {
+        list.devices.values.joined().filter { $0.state == "Shutdown" && $0.isAvailable != false }
+            .compactMap(\.dataPath).flatMap { data in deviceCacheNames.map { data + "/" + $0 } }
+    }
+
+    private func deviceCaches(_ list: SimDeviceList) -> [Candidate] {
+        let folders = Self.deviceCacheFolders(list).filter(DiskUsage.isDirectory)
+        guard !folders.isEmpty else { return [] }
+        let devices = Set(folders.compactMap { folder in folder.range(of: "/data/").map { String(folder[..<$0.lowerBound]) } }).count
+        return [Candidate(id: "sim.devicecaches", category: category,
+                          title: String(localized: "Caches inside simulators"),
+                          paths: folders.flatMap { folder in DiskUsage.entries(folder).map { folder + "/" + $0 } },
+                          safety: .safe, method: .remove,
+                          detail: String(localized: "\(devices) shut-down simulator(s)"), group: String(localized: "Caches"),
+                          note: String(localized: "Downloaded assets, logs, app caches and temporary files of the simulators that are shut down. Their apps and data stay. Rebuilt when they run again."),
+                          blockedBy: AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"], processNames: ["launchd_sim"]),
+                          roots: folders)]
     }
 
     /// Runtimes another one replaces: same runtime identifier, newer build (what `simctl runtime delete --outdated` removes).
@@ -118,16 +148,20 @@ nonisolated struct SimulatorScanner: CategoryScanner {
     private func runtimeItems(_ runtimes: [SimRuntime], list: SimDeviceList) -> [Item] {
         let outdated = Self.outdatedRuntimes(runtimes)
         return runtimes.compactMap { runtime in
-            let devices = list.devices[runtime.runtimeIdentifier ?? ""] ?? []
+            // Another ready image of the same runtime keeps its simulators working when this one goes.
+            let twin = runtimes.contains { $0.identifier != runtime.identifier && $0.runtimeIdentifier == runtime.runtimeIdentifier
+                && $0.runtimeIdentifier != nil && $0.state == "Ready" }
+            let devices = twin ? [] : list.devices[runtime.runtimeIdentifier ?? ""] ?? []
             let booted = devices.filter(\.isBooted)
             var badges: [String] = []
             let unusable = runtime.state.map { $0 != "Ready" } ?? false
             if unusable { badges.append(String(localized: "Unusable")) }
             if outdated.contains(runtime.identifier) { badges.append(String(localized: "Outdated")) }
-            if devices.isEmpty { badges.append(String(localized: "Unused")) }
+            if devices.isEmpty, !twin { badges.append(String(localized: "Unused")) }
             if let suffix = runtime.deviceSuffix { badges.append(suffix) }
             let names = devices.map(\.name).sorted()
-            var note = devices.isEmpty
+            var note = twin ? String(localized: "Another copy of this runtime stays: its simulators keep working.")
+                : devices.isEmpty
                 ? String(localized: "No simulator uses it.")
                 : String(localized: "Used by \(devices.count) simulator(s): \(names.prefix(4).joined(separator: ", ")). They become unavailable.")
             if runtime.deviceSuffix != nil {

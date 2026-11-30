@@ -109,6 +109,10 @@ nonisolated enum ArtifactRules {
                          note: String(localized: "Rebuilt by carthage build.")),
             ArtifactRule(name: "cmake-build-", kind: "CLion", markers: [.init(pattern: "CMakeLists.txt", safety: .safe)],
                          isPrefix: true, note: rebuilt),
+            ArtifactRule(name: ".terragrunt-cache", kind: "Terragrunt", markers: [.init(pattern: "terragrunt.hcl", safety: .safe)],
+                         note: String(localized: "Modules and providers downloaded again by terragrunt.")),
+            ArtifactRule(name: ".nox", kind: String(localized: "Python environment"), markers: [.init(pattern: "noxfile.py", safety: .safe)],
+                         note: String(localized: "Session environments, recreated by the next nox run.")),
         ]
         for name in [".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", ".expo", ".vite", ".docusaurus",
                      "storybook-static", "coverage", ".nyc_output", ".output", ".astro"] {

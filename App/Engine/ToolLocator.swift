@@ -12,6 +12,8 @@ nonisolated enum ToolLocator {
         paths += [home + "/.bun/bin", home + "/.cargo/bin", home + "/go/bin", home + "/.local/bin",
                   home + "/Library/Android/sdk/platform-tools", home + "/Library/Android/sdk/cmdline-tools/latest/bin",
                   home + "/Library/Android/sdk/emulator", "/Applications/Docker.app/Contents/Resources/bin",
+                  // Nix: the user's profile, the default profile of a multi-user install, nix-darwin.
+                  home + "/.nix-profile/bin", "/nix/var/nix/profiles/default/bin", "/run/current-system/sw/bin",
                   "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         return paths
     }()
@@ -44,6 +46,22 @@ nonisolated enum ToolLocator {
         let selected = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link")) ?? ""
         if !selected.isEmpty, !selected.contains("CommandLineTools") { return selected }
         return FileManager.default.fileExists(atPath: xcodeDeveloperDir) ? xcodeDeveloperDir : nil
+    }
+
+    /// A Git that runs without asking anything: one installed apart (Homebrew…), or Apple's `/usr/bin/git` when Xcode
+    /// or the Command Line Tools are there. Without them, `/usr/bin/git` opens a dialog offering to install them.
+    static func usableGit() -> String? {
+        if let git = searchPaths.lazy.filter({ $0 != "/usr/bin" }).map({ $0 + "/git" })
+            .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) { return git }
+        let tools = developerDir() != nil || FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
+        return tools ? "/usr/bin/git" : nil
+    }
+
+    /// True once Xcode finished its first launch (license, system packages). Before that, simctl and xcodebuild may
+    /// ask for an administrator password to install CoreSimulator: MacDust asks them nothing.
+    static func xcodeIsReady() async -> Bool {
+        guard developerDir() != nil else { return false }
+        return await Shell.run("xcodebuild", ["-checkFirstLaunchStatus"], timeout: 30).ok
     }
 
     /// The Xcode app in use (`/Applications/Xcode.app`), so old copies can be told apart.

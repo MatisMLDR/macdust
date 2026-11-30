@@ -48,6 +48,10 @@ final class ScanStore {
     var runningBundleIDs: Set<String> = []
     /// Kernel names of the user's processes, for apps without a bundle (`AppRef.processNames`).
     var runningProcessNames: Set<String> = []
+    /// Executables, working folders and path arguments of the user's processes (`AppRef.folders`). Read before each
+    /// scan and cleanup only: reading every process's arguments costs more than its name.
+    var runningLocations: [String] = [] { didSet { busyFolders = [:] } }
+    @ObservationIgnored private var busyFolders: [String: Bool] = [:]
     var fullDiskAccess = FullDiskAccess.isGranted()
     var cleanup: CleanupSession?
     var resources = ResourceSnapshot()
@@ -144,6 +148,7 @@ final class ScanStore {
 
     func scan(_ categories: [CategoryID]) {
         refreshRunningApps()
+        refreshRunningLocations()
         let context = makeContext()
         disk = DiskUsage.volumeSpace()
         for id in categories {
@@ -168,7 +173,44 @@ final class ScanStore {
 
     // MARK: Items
 
-    func items(in category: CategoryID) -> [Item] { states[category]?.report.items ?? [] }
+    /// What the scan found, less what the user ignored or put in a folder to never touch.
+    func items(in category: CategoryID) -> [Item] {
+        Self.visible(states[category]?.report.items ?? [], ignored: Set(settings.ignoredItems.map(\.id)),
+                     neverTouch: settings.excludedPaths)
+    }
+
+    /// Items less the ignored ones and those whose every path lies in a "Never touch" folder.
+    nonisolated static func visible(_ items: [Item], ignored: Set<String>, neverTouch: [String]) -> [Item] {
+        items.filter { item in
+            !ignored.contains(item.id)
+                && (neverTouch.isEmpty || item.finderPaths.isEmpty || !item.finderPaths.allSatisfy { isInside($0, neverTouch) })
+        }
+    }
+
+    nonisolated static func isInside(_ path: String, _ folders: [String]) -> Bool {
+        folders.contains { path == $0 || path.hasPrefix($0 + "/") }
+    }
+
+    /// Why the user's settings forbid cleaning the item: ignored, or one of its paths in a "Never touch" folder.
+    nonisolated static func settingsRefusal(_ item: Item, ignored: Set<String>, neverTouch: [String]) -> String? {
+        if ignored.contains(item.id) { return String(localized: "You chose to ignore it.") }
+        if item.finderPaths.contains(where: { isInside($0, neverTouch) }) {
+            return String(localized: "It is in a folder you chose to never touch.")
+        }
+        return nil
+    }
+
+    func settingsRefusal(_ item: Item) -> String? {
+        Self.settingsRefusal(item, ignored: Set(settings.ignoredItems.map(\.id)), neverTouch: settings.excludedPaths)
+    }
+
+    func ignore(_ item: Item) {
+        guard !settings.ignoredItems.contains(where: { $0.id == item.id }) else { return }
+        settings.ignoredItems.append(IgnoredItem(id: item.id, title: item.title, category: item.category, detail: item.detail))
+        selection.remove(item.id)
+    }
+
+    func unignore(_ id: String) { settings.ignoredItems.removeAll { $0.id == id } }
     var allItems: [Item] { CategoryID.allCases.flatMap { items(in: $0) } }
     var actionableItems: [Item] { allItems.filter(\.action.isActionable) }
 
@@ -207,10 +249,23 @@ final class ScanStore {
 
     /// The app to close before this item can be cleaned, if it is open.
     func blockingApp(for item: Item) -> AppRef? {
-        guard let app = item.blockedBy,
-              app.bundleIDs.contains(where: runningBundleIDs.contains)
-                || app.processNames.contains(where: runningProcessNames.contains) else { return nil }
-        return app
+        guard let app = item.blockedBy else { return nil }
+        if app.bundleIDs.contains(where: runningBundleIDs.contains) || app.processNames.contains(where: runningProcessNames.contains) {
+            return app
+        }
+        guard let folder = app.folders.first(where: isBusy) else { return nil }
+        return AppRef(name: String(localized: "programs running from \(DisplayPath.tilde(folder))"))
+    }
+
+    /// Before a scan, a cleanup and when the review sheet opens.
+    func refreshRunningLocations() { runningLocations = RunningProcesses.locations() }
+
+    /// Rows ask in their body: the answer is kept until the next read of the processes.
+    private func isBusy(_ folder: String) -> Bool {
+        if let known = busyFolders[folder] { return known }
+        let busy = RunningProcesses.isBusy(folder, in: runningLocations)
+        busyFolders[folder] = busy
+        return busy
     }
 
     func quit(_ app: AppRef) {
@@ -231,6 +286,7 @@ final class ScanStore {
         cleanup = session
         let before = DiskUsage.freeBytes()
         refreshRunningApps()
+        refreshRunningLocations()
         let ticker = Task {
             while !Task.isCancelled {
                 if let progress = session.monitor?.progress, progress != session.live { session.live = progress }
@@ -247,6 +303,15 @@ final class ScanStore {
             if let app = blockingApp(for: item) {
                 session.outcomes[item.id] = CleanOutcome(itemID: item.id, ok: false, freed: 0,
                                                          message: String(localized: "Quit \(app.name) first."))
+                continue
+            }
+            if let reason = settingsRefusal(item) {
+                session.outcomes[item.id] = CleanOutcome(itemID: item.id, ok: false, freed: 0, message: reason)
+                continue
+            }
+            if let id = item.absentApp, AppCacheScanner.isInstalled(bundleID: id, resolve: AppCacheScanner.launchServicesKnows) {
+                session.outcomes[item.id] = CleanOutcome(itemID: item.id, ok: false, freed: 0,
+                                                         message: String(localized: "Its app is installed again: scan again."))
                 continue
             }
             let monitor = CleanMonitor()
@@ -267,6 +332,20 @@ final class ScanStore {
         var touched = Set(items.map(\.category))
         if items.contains(where: { if case .trash = $0.action { true } else { false } }) { touched.insert(.system) }
         scan(Array(touched))
+    }
+
+    /// Puts back what a cleanup moved to the Trash, logs it (the space counts again) and rescans its category.
+    func putBack(_ entry: LogEntry, items: [TrashedPath]) -> [String] {
+        let result = TrashRestore.putBack(items)
+        if !result.restored.isEmpty {
+            let share = entry.freed * Int64(result.restored.count) / Int64(max(1, entry.trashed?.count ?? 1))
+            ActivityLog.append(LogEntry(date: Date(), category: entry.category, title: entry.title,
+                                        action: "put back " + result.restored.map(\.original).joined(separator: ", "),
+                                        ok: true, freed: -share,
+                                        message: String(localized: "Put back: \(result.restored.count) item(s).")))
+            if let category = CategoryID(rawValue: entry.category) { scan([category]) }
+        }
+        return result.failures
     }
 
     /// Interrupts the running item (a command like Ctrl-C; a folder being deleted is finished) and skips the rest.

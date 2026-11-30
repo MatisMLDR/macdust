@@ -85,6 +85,9 @@ nonisolated struct AppRef: Sendable, Hashable, Codable {
     var bundleIDs: [String] = []
     /// Processes without a bundle (the Android emulator…), matched by their kernel name.
     var processNames: [String] = []
+    /// Folders a running program uses: a process whose executable, working folder or a path argument lies inside one
+    /// blocks the item (`next dev` run from node_modules, an MCP server from npx's cache, a Gradle daemon).
+    var folders: [String] = []
 
     /// MacDust can ask it to quit: only apps known by their bundle ID.
     var canQuit: Bool { !bundleIDs.isEmpty }
@@ -118,6 +121,8 @@ nonisolated struct Item: Identifiable, Sendable, Hashable, Codable {
     /// Where the thing lives on disk, to check it in the Finder: set when a command cleans it (a simulator's folder,
     /// a Compose project); otherwise the action's own paths are used.
     var locations: [String] = []
+    /// Data of a removed app: the cleanup is refused if an app with this bundle ID is installed again meanwhile.
+    var absentApp: String? = nil
 
     /// Files and folders the Finder can show for this item.
     var finderPaths: [String] {

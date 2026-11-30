@@ -11,7 +11,13 @@ nonisolated struct AIToolsScanner: CategoryScanner {
         var candidates: [Candidate] = []
         for root in ToolHomes.claude(home: context.home) { candidates += claude(root, context: context) }
         candidates += claudeVersions(context)
-        for root in ToolHomes.codex(home: context.home) { candidates += codex(root, context: context) }
+        for root in ToolHomes.codex(home: context.home) {
+            candidates += codex(root, context: context)
+            candidates += codexDaemon(root, context: context)
+        }
+        candidates += claudeDesktopBuilds(context)
+        candidates += agentCLIVersions(context)
+        candidates += agentBrowsers(context)
         return ScanReport(items: await Measure.items(candidates))
     }
 
@@ -107,6 +113,150 @@ nonisolated struct AIToolsScanner: CategoryScanner {
                           detail: old.joined(separator: ", "), group: "Claude Code",
                           note: String(localized: "Downloaded by Claude Code's updater. The version in use, the newest and the ones still running stay."),
                           roots: [dir])]
+    }
+
+    // MARK: Other agents' versions
+
+    static func realPath(_ path: String) -> String? {
+        realpath(path, nil).map { pointer in
+            defer { free(pointer) }
+            return String(cString: pointer)
+        }
+    }
+
+    /// Version names under `dir` that processes run from.
+    static func runningVersions(in dir: String) -> Set<String> {
+        Set(RunningProcesses.paths().filter { $0.hasPrefix(dir + "/") }
+            .compactMap { $0.dropFirst(dir.count + 1).split(separator: "/").first.map(String.init) })
+    }
+
+    /// Versions that can go: all but the ones to keep, the newest (by `newer`) and the ones running.
+    static func oldVersions(names: [String], keep: Set<String>, running: Set<String>,
+                            newer: (String, String) -> Bool) -> [String] {
+        let newest = names.max { newer($1, $0) }
+        return names.filter { $0 != newest && !keep.contains($0) && !running.contains($0) }.sorted()
+    }
+
+    /// The version a launcher link runs: `~/.local/bin/cursor-agent` → `<dir>/<version>/cursor-agent`. `.some(nil)`
+    /// without a launcher; nil when the link exists but leads elsewhere (then nothing can be told apart).
+    static func activeVersion(launcher: String, dir: String) -> String?? {
+        guard DiskUsage.info(launcher)?.isSymlink == true else { return .some(nil) }
+        guard let real = realPath(launcher), let base = realPath(dir), real.hasPrefix(base + "/") else { return nil }
+        return .some(real.dropFirst(base.count + 1).split(separator: "/").first.map(String.init))
+    }
+
+    /// Agent CLIs that keep each downloaded version beside the one in use (like Claude Code's own updater).
+    private func agentCLIVersions(_ context: ScanContext) -> [Candidate] {
+        let cursorWorker = "Library/Application Support/Cursor/User/globalStorage/anysphere.cursor-agent-worker/agent-cli/.local"
+        let tools: [(name: String, dir: String, launcher: String)] = [
+            ("Cursor Agent", ".local/share/cursor-agent/versions", ".local/bin/cursor-agent"),
+            ("Cursor Agent", cursorWorker + "/share/cursor-agent/versions", cursorWorker + "/bin/cursor-agent"),
+            ("GitHub Copilot CLI", ".copilot/pkg/universal", ".local/bin/copilot"),
+        ]
+        return tools.compactMap { tool in
+            let dir = context.path(tool.dir)
+            let names = Measure.subdirectories(dir).map { ($0 as NSString).lastPathComponent }
+            guard names.count > 1, case .some(let active) = Self.activeVersion(launcher: context.path(tool.launcher), dir: dir)
+            else { return nil }
+            let dates = Dictionary(uniqueKeysWithValues: names.map { ($0, DiskUsage.info(dir + "/" + $0)?.modified ?? .distantPast) })
+            let old = Self.oldVersions(names: names, keep: Set([active].compactMap { $0 }), running: Self.runningVersions(in: dir),
+                                       newer: { dates[$0]! > dates[$1]! })
+            guard !old.isEmpty else { return nil }
+            let paths = old.map { dir + "/" + $0 }
+            return Candidate(id: "ai.versions:\(dir)", category: category,
+                             title: String(localized: "Old \(tool.name) versions (\(old.count))"), paths: paths,
+                             safety: .safe, method: .remove, detail: old.joined(separator: ", "), group: tool.name,
+                             note: String(localized: "Downloaded by its updater. The version in use, the newest and the ones still running stay."),
+                             blockedBy: AppRef(name: tool.name, folders: paths), roots: [dir])
+        }
+    }
+
+    /// Claude Desktop keeps the Claude Code it runs in `claude-code/<version>` (and `claude-code-vm/<version>` for its
+    /// VM); `claude-code-vm/.sdk-version` names the one in use.
+    static func claudeDesktopSDKVersion(_ text: String) -> String? {
+        let version = text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        guard let first = version.first, first.isNumber, !version.contains("/"), !version.contains("..") else { return nil }
+        return version
+    }
+
+    private func claudeDesktopBuilds(_ context: ScanContext) -> [Candidate] {
+        let support = context.path("Library/Application Support/Claude")
+        let folders = [support + "/claude-code", support + "/claude-code-vm"]
+        guard let text = try? String(contentsOfFile: support + "/claude-code-vm/.sdk-version", encoding: .utf8),
+              let current = Self.claudeDesktopSDKVersion(text) else { return [] }
+        let names = Set(folders.flatMap(DiskUsage.entries).filter { $0.first?.isNumber == true })
+        let old = Self.oldVersions(names: Array(names), keep: [current], running: Set(folders.flatMap(Self.runningVersions)),
+                                   newer: { ToolLocator.compareVersions($1, $0) })
+        let paths = old.flatMap { name in folders.map { $0 + "/" + name } }.filter(DiskUsage.exists)
+        guard !paths.isEmpty else { return [] }
+        return [Candidate(id: "ai.claudedesktop.builds", category: category,
+                          title: String(localized: "Old Claude Code builds of Claude Desktop (\(old.count))"), paths: paths,
+                          safety: .safe, method: .remove, detail: old.joined(separator: ", "), group: "Claude Desktop",
+                          note: String(localized: "Claude Desktop downloads the Claude Code it runs. The version in use and the newest stay."),
+                          blockedBy: AppRef(name: "Claude", bundleIDs: ["com.anthropic.claudefordesktop"], folders: paths),
+                          roots: folders)]
+    }
+
+    /// Codex's app server keeps every release it installed: `current` links to the one in use and
+    /// `auto-update-version` names the one being installed.
+    static func codexDaemonKeep(current: String?, releases: String, autoUpdate: String?) -> Set<String>? {
+        guard let current, (current as NSString).deletingLastPathComponent == releases else { return nil }
+        var keep: Set<String> = [(current as NSString).lastPathComponent]
+        if let autoUpdate {
+            let name = autoUpdate.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard name.first?.isNumber == true || name.hasPrefix("local-"), !name.contains("/") else { return nil }
+            keep.insert(name)
+        }
+        return keep
+    }
+
+    private func codexDaemon(_ root: String, context: ScanContext) -> [Candidate] {
+        let base = root + "/packages/app-server-daemon"
+        let releases = base + "/releases"
+        let names = Measure.subdirectories(releases).map { ($0 as NSString).lastPathComponent }
+        guard names.count > 1, DiskUsage.info(base + "/current")?.isSymlink == true,
+              let realReleases = Self.realPath(releases) else { return [] }
+        let autoUpdate = DiskUsage.exists(base + "/auto-update-version")
+            ? ((try? String(contentsOfFile: base + "/auto-update-version", encoding: .utf8)) ?? "") : nil
+        guard let keep = Self.codexDaemonKeep(current: Self.realPath(base + "/current"), releases: realReleases, autoUpdate: autoUpdate)
+        else { return [] }
+        let dates = Dictionary(uniqueKeysWithValues: names.map { ($0, DiskUsage.info(releases + "/" + $0)?.modified ?? .distantPast) })
+        let old = Self.oldVersions(names: names, keep: keep, running: Self.runningVersions(in: releases),
+                                   newer: { dates[$0]! > dates[$1]! })
+        guard !old.isEmpty else { return [] }
+        let paths = old.map { releases + "/" + $0 }
+        let key = root == context.path(".codex") ? "" : ":" + root
+        return [Candidate(id: "ai.codex.daemon" + key, category: category,
+                          title: String(localized: "Old Codex app server releases (\(old.count))"), paths: paths,
+                          safety: .safe, method: .remove, detail: old.joined(separator: ", "),
+                          group: Self.label("Codex", root: root, defaultRoot: context.path(".codex"), home: context.home),
+                          note: String(localized: "Installed by Codex's updater. The release in use and the one being installed stay."),
+                          blockedBy: AppRef(name: Self.codexApp.name, bundleIDs: Self.codexApp.bundleIDs, folders: paths),
+                          roots: [releases])]
+    }
+
+    /// agent-browser downloads Chrome for Testing builds (`chrome-<version>`, ~360 MB each). The newest, one named in
+    /// its `config.json` and one changed in the last day stay.
+    private func agentBrowsers(_ context: ScanContext) -> [Candidate] {
+        let root = context.path(".agent-browser")
+        let dir = root + "/browsers"
+        let names = Measure.subdirectories(dir).map { ($0 as NSString).lastPathComponent }.filter { $0.hasPrefix("chrome-") }
+        guard names.count > 1 else { return [] }
+        let config = (try? String(contentsOfFile: root + "/config.json", encoding: .utf8)) ?? ""
+        let recent = context.now.addingTimeInterval(-86_400)
+        let keep = Set(names.filter { name in
+            config.contains(dir + "/" + name) || config.contains("\"" + name + "\"")
+                || (DiskUsage.info(dir + "/" + name)?.modified ?? .distantFuture) > recent
+        })
+        let old = Self.oldVersions(names: names, keep: keep, running: Self.runningVersions(in: dir),
+                                   newer: { ToolLocator.compareVersions(String($1.dropFirst(7)), String($0.dropFirst(7))) })
+        guard !old.isEmpty else { return [] }
+        let paths = old.map { dir + "/" + $0 }
+        return [Candidate(id: "ai.agentbrowser", category: category,
+                          title: String(localized: "Old agent-browser Chrome builds (\(old.count))"), paths: paths,
+                          safety: .safe, method: .remove, detail: old.joined(separator: ", "), group: "agent-browser",
+                          note: String(localized: "Downloaded again by agent-browser install. The newest and the pinned one stay."),
+                          blockedBy: AppRef(name: "agent-browser", folders: paths), roots: [dir])]
     }
 
     // MARK: Codex

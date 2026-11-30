@@ -186,19 +186,22 @@ private struct RailButton: View {
 
     var body: some View {
         Button(action: action) {
+            // While its category is analyzed, the icon fades and the spinner takes its place, inside the button.
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.white.opacity(isSelected ? 1 : 0.78))
+                .opacity(isBusy ? 0.2 : 1)
                 .frame(width: 44, height: 44)
+                .overlay {
+                    if isBusy { ProgressView().controlSize(.small).transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.25), value: isBusy)
                 .background {
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
                         .fill(Color.white.opacity(isSelected ? 0.18 : hovering ? 0.08 : 0))
                         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
                             .strokeBorder(Color.white.opacity(isSelected ? 0.16 : 0)))
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if isBusy { ProgressView().controlSize(.mini).offset(x: 2, y: 2) }
                 }
                 .contentShape(Rectangle())
         }

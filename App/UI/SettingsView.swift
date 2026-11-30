@@ -36,7 +36,28 @@ struct SettingsView: View {
             } header: {
                 Text("Never touch")
             } footer: {
-                Text("These folders are skipped by the search for projects and models.").foregroundStyle(.secondary)
+                Text("Nothing inside these folders is listed or cleaned, and the search for projects and models skips them.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                if settings.ignoredItems.isEmpty {
+                    Text("None. Choose Ignore on an item to stop seeing it.").foregroundStyle(.secondary)
+                }
+                ForEach(settings.ignoredItems) { item in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).lineLimit(1).truncationMode(.middle)
+                            Text(item.category.title + " · " + item.detail).font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle)
+                        }
+                        Spacer()
+                        Button("Show Again") { store.unignore(item.id) }
+                    }
+                }
+            } header: {
+                Text("Ignored items")
+            } footer: {
+                Text("MacDust does not list these items and never cleans them.").foregroundStyle(.secondary)
             }
             Section("Ages") {
                 Stepper("A project is untouched after \(settings.staleDays) days", value: $settings.staleDays, in: 7...365, step: 7)

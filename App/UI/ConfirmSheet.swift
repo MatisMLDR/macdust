@@ -37,6 +37,8 @@ struct ConfirmSheet: View {
         .frame(width: 660, height: 600)
         .background(AppBackground())
         .preferredColorScheme(.dark)
+        // A dev server started since the scan blocks its node_modules: say so before the cleanup refuses it.
+        .onAppear { store.refreshRunningLocations() }
     }
 
     private var confirmation: some View {

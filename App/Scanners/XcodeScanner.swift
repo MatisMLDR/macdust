@@ -6,9 +6,13 @@ nonisolated struct XcodeScanner: CategoryScanner {
 
     func scan(_ context: ScanContext) async -> ScanReport {
         let xcode = context.path("Library/Developer/Xcode")
-        guard DiskUsage.isDirectory(xcode) || ToolLocator.activeXcode() != nil else { return ScanReport() }
+        // The compiler caches exist with the Command Line Tools alone.
+        let compiler = Self.compilerTempFiles(context)
+        guard DiskUsage.isDirectory(xcode) || ToolLocator.activeXcode() != nil else {
+            return ScanReport(items: await Measure.items(compiler))
+        }
         let locations = Self.locations(context)
-        var candidates: [Candidate] = []
+        var candidates: [Candidate] = compiler
         for root in locations.derivedData { candidates += await derivedData(root, context: context) }
         candidates += deviceSupport(xcode)
         for root in locations.archives { candidates += archives(root) }
@@ -18,6 +22,38 @@ nonisolated struct XcodeScanner: CategoryScanner {
         candidates += await components()
         candidates += oldXcodes()
         return ScanReport(items: await Measure.items(candidates))
+    }
+
+    /// Compilers that read and write the module cache while they run.
+    static let compilerProcesses = ["clang", "clangd", "swift-frontend", "swiftc", "swift-build", "sourcekit-lsp",
+                                    "SourceKitService", "xcodebuild", "XCBBuildService", "SWBBuildService"]
+
+    /// In the user's cache and temp folders (`/private/var/folders/…`): the clang/Swift module cache of builds made
+    /// outside Xcode (swift build, swiftc, clangd, SourceKit-LSP), and recordings Instruments left when it quit without
+    /// saving them (a day old at least). `PathGuard.isAllowedTemp` allows these and nothing else there.
+    static func compilerTempFiles(_ context: ScanContext, system: PathGuard.SystemTemp? = .current) -> [Candidate] {
+        guard let system else { return [] }
+        let clang = system.cache + "/clang"
+        let dayAgo = context.now.addingTimeInterval(-86_400)
+        let traces = DiskUsage.entries(system.temp).map { system.temp + "/" + $0 }.filter { path in
+            guard PathGuard.isAllowedTemp(path, root: system.temp, in: system), let info = DiskUsage.info(path) else { return false }
+            return !info.isDirectory && !info.isSymlink && info.modified < dayAgo
+        }
+        return [
+            Candidate(id: "xcode.clang", category: .xcode, title: String(localized: "Clang and Swift module cache"),
+                      paths: DiskUsage.entries(clang).map { clang + "/" + $0 }, safety: .safe, method: .remove,
+                      detail: String(localized: "Builds outside Xcode (swift build, swiftc, SourceKit-LSP)"),
+                      group: String(localized: "Caches"),
+                      note: String(localized: "Precompiled modules, rebuilt by the next compile. Waits while a compiler or Xcode runs."),
+                      blockedBy: AppRef(name: "Xcode", bundleIDs: ["com.apple.dt.Xcode"], processNames: compilerProcesses),
+                      roots: [clang]),
+            Candidate(id: "xcode.instruments", category: .xcode, title: String(localized: "Unsaved Instruments recordings"),
+                      paths: traces, safety: .review, method: .remove,
+                      detail: String(localized: "\(traces.count) recording(s) in the temporary folder"), group: String(localized: "Caches"),
+                      note: String(localized: "Traces Instruments kept for documents closed without saving, at least a day old."),
+                      blockedBy: AppRef(name: "Instruments", bundleIDs: ["com.apple.dt.Instruments"], processNames: ["xctrace"]),
+                      roots: [system.temp]),
+        ]
     }
 
     /// DerivedData and Archives folders: the defaults, and the ones chosen in Xcode's Locations settings when they are
@@ -146,7 +182,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
 
     /// Components Xcode downloads on demand, deleted with `xcodebuild -deleteComponent`.
     private func components() async -> [Candidate] {
-        guard ToolLocator.developerDir() != nil else { return [] }
+        guard await ToolLocator.xcodeIsReady() else { return [] }
         let specs: [(String, String, String)] = [
             ("metaltoolchain", String(localized: "Metal toolchain"),
              String(localized: "Compiles Metal shaders (.metal files). An app that has some cannot build until it is downloaded again (Xcode > Settings > Components, or xcodebuild -downloadComponent metaltoolchain).")),
@@ -236,8 +272,9 @@ nonisolated struct XcodeScanner: CategoryScanner {
                                    title: String(localized: "iOS device logs"),
                                    paths: ["Library/Developer/Xcode/DeviceLogs", "Library/Developer/Xcode/iOS Device Logs"]
                                        .map(context.path),
-                                   safety: .safe, group: String(localized: "Caches"),
-                                   note: String(localized: "Rebuilt by Xcode when needed."), blockedBy: Self.xcodeApp,
+                                   safety: .review, group: String(localized: "Caches"),
+                                   note: String(localized: "Crash and diagnostic logs copied from your devices for the Organizer. Those the devices no longer keep are lost."),
+                                   blockedBy: Self.xcodeApp,
                                    roots: [context.path("Library/Developer/Xcode")])
         let entries: [(String, String, String, Safety)] = [
             ("Library/Caches/com.apple.dt.Xcode", String(localized: "Xcode cache"), "Library/Caches", .safe),
@@ -259,10 +296,11 @@ nonisolated struct XcodeScanner: CategoryScanner {
     /// Copies such as `/Applications/Xcode-26.4.app` other than the one in use.
     private func oldXcodes() -> [Candidate] {
         let active = ToolLocator.activeXcode()
+        // By bundle ID, not name: Xcodes.app (a version manager) starts with "Xcode" too.
         return DiskUsage.entries("/Applications")
             .filter { $0.hasPrefix("Xcode") && $0.hasSuffix(".app") }
             .map { "/Applications/" + $0 }
-            .filter { $0 != active }
+            .filter { $0 != active && Bundle(path: $0)?.bundleIdentifier == "com.apple.dt.Xcode" }
             .map { path in
                 let version = Bundle(path: path)?.infoDictionary?["CFBundleShortVersionString"] as? String
                 return Candidate(id: "xcode.app:\(path)", category: category,

@@ -24,6 +24,12 @@ nonisolated struct AndroidScanner: CategoryScanner {
                                     group: String(localized: "Caches"),
                                     note: String(localized: "Downloaded again by the next build. Stop running builds first."),
                                     blockedBy: Self.studio, roots: [userHome]))
+        // Android Gradle Plugin's build cache before 4.1: nothing writes it any more.
+        candidates.append(Candidate(id: "android.cache:.android/build-cache", category: category,
+                                    title: String(localized: "Old Android build cache"), paths: [userHome + "/build-cache"],
+                                    safety: .safe, group: String(localized: "Caches"),
+                                    note: String(localized: "Written by Android Gradle Plugin versions before 4.1. Current builds do not use it."),
+                                    blockedBy: Self.studio, roots: [userHome]))
         return ScanReport(items: await Measure.items(candidates))
     }
 
@@ -244,20 +250,26 @@ nonisolated struct AndroidScanner: CategoryScanner {
                       safety: .review, group: "Gradle",
                       note: String(localized: "Downloaded again by the wrapper of a project that uses this version."),
                       badges: [version == newest ? String(localized: "Most recent") : String(localized: "Old version")],
+                      // A daemon of this version runs from its wrapper folder.
+                      blockedBy: AppRef(name: "Gradle \(version)", folders: paths),
                       roots: [home], lastUsed: paths.compactMap { DiskUsage.info($0)?.modified }.max())
         }
+        // Daemons work in `daemon/<version>` and load their jars from `wrapper/dists`: while one runs, even idle,
+        // its caches stay.
+        let busy = AppRef(name: Self.studio.name, bundleIDs: Self.studio.bundleIDs, folders: [home])
         let shared = cacheFolders.filter { !Self.isVersionFolder(($0 as NSString).lastPathComponent) }
             + [home + "/native", home + "/.tmp"]
         candidates.append(Candidate(id: "android.cache:.gradle/caches", category: category,
                                     title: String(localized: "Gradle caches"), paths: shared, safety: .review,
                                     detail: DisplayPath.tilde(caches, home: context.home), group: String(localized: "Caches"),
-                                    note: String(localized: "Downloaded again by the next build. Stop running builds first."),
-                                    blockedBy: Self.studio, roots: [home]))
+                                    note: String(localized: "Downloaded again by the next build. Stop the Gradle daemons first (gradle --stop)."),
+                                    blockedBy: busy, roots: [home]))
         candidates.append(Candidate(id: "android.cache:.gradle/daemon", category: category,
-                                    title: String(localized: "Gradle daemon logs"), paths: [home + "/daemon"], safety: .safe,
+                                    title: String(localized: "Gradle daemon logs"),
+                                    paths: [home + "/daemon", home + "/workers", home + "/notifications"], safety: .safe,
                                     group: String(localized: "Caches"),
-                                    note: String(localized: "Downloaded again by the next build. Stop running builds first."),
-                                    blockedBy: Self.studio, roots: [home]))
+                                    note: String(localized: "Logs and leftovers of the Gradle daemons. Stop them first (gradle --stop)."),
+                                    blockedBy: busy, roots: [home]))
         return candidates
     }
 

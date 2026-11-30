@@ -68,6 +68,9 @@ struct MacDustChecks {
         await xcodeChecks()
         dockerDetails()
         await liveCleanup()
+        await fromMole()
+        await forEveryone()
+        safetyAudit()
         try? FileManager.default.removeItem(atPath: (log as NSString).deletingLastPathComponent)
         print(failures == 0 ? "OK: \(passed) checks" : "\(failures) failure(s), \(passed) passed")
         exit(failures == 0 ? 0 : 1)
@@ -678,7 +681,7 @@ struct MacDustChecks {
         check(VMRow.parse("").isEmpty, "no machines")
         check(FilesScanner.isInstaller("Xcode_26.xip") && FilesScanner.isInstaller("App.DMG") && !FilesScanner.isInstaller("notes.zip"),
               "installer extensions")
-        check(FilesScanner.localSnapshotCount("Snapshots for disk /:\ncom.apple.TimeMachine.2026-11-25-101010.local\n") == 1,
+        check(FilesScanner.localSnapshotCount("Snapshots for disk /:\ncom.apple.TimeMachine.2026-11-25-101010.local\n") == (1, 0),
               "Time Machine snapshots")
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         let plist = try! PropertyListSerialization.data(fromPropertyList: ["Device Name": "iPhone de T", "Product Type": "iPhone16,2",
@@ -789,7 +792,18 @@ struct MacDustChecks {
               == ["a": "1", "com.docker.compose.project.config_files": "/x/a.yml,/x/b.yml", "b": "2"], "labels with commas")
         check(DockerDetails.date("2026-11-18 22:32:41 +0100 CET") == Date(timeIntervalSince1970: 1_795_037_561), "Go date")
         check(DockerDetails.date("2026-11-23 14:01:53.073422631 +0000 UTC") != nil, "Go date with fractions")
-        let items = DockerScanner.items(details, context: ScanContext(home: "/Users/t"))
+        // A month after the fixture's builds: all of its unused cache is a week old.
+        let monthLater = ISO8601DateFormatter().date(from: "2026-12-23T00:00:00Z")!
+        let items = DockerScanner.items(details, context: ScanContext(home: "/Users/t"), builder: ["--builder", "desktop-linux"], now: monthLater)
+        let dayAfter = ISO8601DateFormatter().date(from: "2026-11-24T00:00:00Z")!
+        let fresh = DockerScanner.items(details, context: ScanContext(home: "/Users/t"), now: dayAfter)
+        check(fresh.first { $0.id == "docker.buildcache.recent" }?.size == 2_300_000_000 && !fresh.contains { $0.id == "docker.buildcache" },
+              "this week's build cache stays apart")
+        check(items.first { $0.id == "docker.buildcache" }?.action
+              == .run([Command("docker", ["builder", "prune", "--force", "--builder", "desktop-linux", "--filter", "until=168h"])]),
+              "week-old build cache pruned on the context's builder")
+        check(DockerScanner.isContextName("desktop-linux") && !DockerScanner.isContextName("-x") && !DockerScanner.isContextName("a b"),
+              "context names")
         func item(_ id: String) -> Item? { items.first { $0.id == id } }
         check(item("docker.container:aaa1")?.action == CleanAction.none, "running container has no action")
         check(item("docker.container:bbb2")?.action == .run([Command("docker", ["container", "rm", "bbb2"])]), "stopped container removed")
@@ -869,5 +883,373 @@ struct MacDustChecks {
               "fitted circles stay inside the box")
         let single = BubbleLayout.layout(radii: [1], width: 400, height: 300)
         check(abs(single[0].x - 200) < 0.001 && abs(single[0].y - 150) < 0.001, "a single circle is centered")
+    }
+
+    /// Targets and safety rules taken from Mole (github.com/tw93/mole).
+    static func fromMole() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+
+        // Chromium: extension scripts stay, VS Code webview caches go.
+        let profile = home + "/Library/Application Support/Code"
+        for folder in ["Default/Cache", "Default/Service Worker/ScriptCache", "Default/Service Worker/Database",
+                       "Default/Service Worker/CacheStorage", "WebStorage/1/CacheStorage", "WebStorage/1/IndexedDB"] {
+            mkdir(profile + "/" + folder)
+        }
+        let caches = AppCacheScanner.chromiumCaches(in: profile).map { String($0.dropFirst(profile.count + 1)) }.sorted()
+        check(caches == ["Default/Cache", "Default/Service Worker/CacheStorage", "WebStorage/1/CacheStorage"],
+              "Chromium caches keep ScriptCache and WebStorage data: \(caches)")
+
+        // Programs running from a folder.
+        check(RunningProcesses.absolutePaths(in: "--user-data-dir=/a/profile") == ["/a/profile"], "flag value path")
+        check(RunningProcesses.absolutePaths(in: "/g/a.jar:/g/b.jar") == ["/g/a.jar", "/g/b.jar"], "class path")
+        check(RunningProcesses.absolutePaths(in: "-Xmx2g").isEmpty && RunningProcesses.absolutePaths(in: "dev").isEmpty
+              && RunningProcesses.absolutePaths(in: "/").isEmpty, "no path in plain arguments")
+        let running = ["/p/node_modules/.bin/vite", "/q"]
+        check(RunningProcesses.isBusy("/p/node_modules", in: running) && RunningProcesses.isBusy("/q", in: running)
+              && !RunningProcesses.isBusy("/p/node", in: running) && !RunningProcesses.isBusy("/p/node_modules/.bin/v", in: running),
+              "busy folder matches whole components")
+        check(RunningProcesses.locations().contains(LibProc.path(of: getpid())), "this process's executable is a location")
+
+        // Snapshots of other backup apps, Apple's update snapshots left out.
+        let snapshots = FilesScanner.localSnapshotCount("""
+            Snapshots for disk /:
+            com.apple.TimeMachine.2026-11-25-101010.local
+            com.bombich.ccc.2026-11-26-080000
+            com.apple.os.update-ABC123
+            """)
+        check(snapshots == (1, 1), "snapshot counts: \(snapshots)")
+        // autofs's /System/Volumes/Data/home is on every Mac: it is not a network volume. (Set MACDUST_NETWORK_SHARE when
+        // one is mounted on the test Mac.)
+        if ProcessInfo.processInfo.environment["MACDUST_NETWORK_SHARE"] == nil {
+            check(!FilesScanner.networkVolumeMounted(), "no network volume here (autofs left out)")
+        }
+
+        check(DockerScanner.isLocalEndpoint("unix:///Users/me/.docker/run/docker.sock\n") && DockerScanner.isLocalEndpoint("")
+              && !DockerScanner.isLocalEndpoint("tcp://10.0.0.2:2376") && !DockerScanner.isLocalEndpoint("ssh://me@box"),
+              "local Docker endpoints")
+
+        // Versions of agent tools.
+        check(AIToolsScanner.oldVersions(names: ["1.0", "2.0", "3.0", "4.0"], keep: ["2.0"], running: ["1.0"],
+                                         newer: { ToolLocator.compareVersions($1, $0) }) == ["3.0"],
+              "old versions: kept, newest and running stay")
+        check(AIToolsScanner.claudeDesktopSDKVersion("2.0.30\n") == "2.0.30" && AIToolsScanner.claudeDesktopSDKVersion("../x") == nil
+              && AIToolsScanner.claudeDesktopSDKVersion(".9") == nil && AIToolsScanner.claudeDesktopSDKVersion("1/2") == nil,
+              "Claude Desktop .sdk-version")
+        check(AIToolsScanner.codexDaemonKeep(current: "/r/releases/0.50.0-arm64", releases: "/r/releases", autoUpdate: "0.51.0-arm64\n")
+              == ["0.50.0-arm64", "0.51.0-arm64"], "Codex daemon keeps current and the update")
+        check(AIToolsScanner.codexDaemonKeep(current: "/elsewhere/0.50.0", releases: "/r/releases", autoUpdate: nil) == nil
+              && AIToolsScanner.codexDaemonKeep(current: "/r/releases/0.50.0", releases: "/r/releases", autoUpdate: "../x") == nil,
+              "Codex daemon: nothing told apart without a sane current")
+        let versions = home + "/.local/share/cursor-agent/versions"
+        write(versions + "/2025.1/cursor-agent")
+        write(versions + "/2025.2/cursor-agent")
+        mkdir(home + "/.local/bin")
+        let launcher = home + "/.local/bin/cursor-agent"
+        check(AIToolsScanner.activeVersion(launcher: launcher, dir: versions) == .some(nil), "no launcher")
+        try? FileManager.default.createSymbolicLink(atPath: launcher, withDestinationPath: versions + "/2025.1/cursor-agent")
+        check(AIToolsScanner.activeVersion(launcher: launcher, dir: versions) == .some("2025.1"), "launcher's version")
+        try? FileManager.default.removeItem(atPath: launcher)
+        try? FileManager.default.createSymbolicLink(atPath: launcher, withDestinationPath: home + "/other/cursor-agent")
+        write(home + "/other/cursor-agent")
+        check(AIToolsScanner.activeVersion(launcher: launcher, dir: versions) == nil, "launcher elsewhere: unknown")
+
+        // JetBrains Toolbox.
+        let dates: [String: Date] = ["241.1": Date(timeIntervalSince1970: 1), "242.2": Date(timeIntervalSince1970: 2),
+                                     "243.3": Date(timeIntervalSince1970: 3)]
+        check(AppCacheScanner.oldToolboxBuilds(channel: "/c", builds: ["241.1", "242.2", "243.3", "plugins", ".history"],
+                                               current: "/c/242.2", modified: { dates[$0] ?? .distantPast }) == ["241.1"],
+              "Toolbox keeps the current and the newest builds")
+
+        // Old logs only, a folder whole when all its files are old.
+        let logs = home + "/Library/Logs"
+        for file in ["A/old.log", "A/new.log", "B/1.log", "B/2.log", "c.log", "d.log"] { write(logs + "/" + file) }
+        let old = Date().addingTimeInterval(-30 * 86_400)
+        for file in ["A/old.log", "B/1.log", "B/2.log", "c.log"] {
+            try? FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: logs + "/" + file)
+        }
+        let cutoff = Date().addingTimeInterval(-7 * 86_400)
+        let oldLogs = ["A", "B", "c.log", "d.log"].flatMap { SystemScanner.oldEntries(logs + "/" + $0, before: cutoff) }
+            .map { String($0.dropFirst(logs.count + 1)) }
+        check(oldLogs == ["A/old.log", "B", "c.log"], "old logs: \(oldLogs)")
+
+        // Simulators: caches of shut-down devices only, never their apps.
+        let devices = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"udid":"A","name":"iPhone","state":"Shutdown","isAvailable":true,"dataPath":"/s/A/data"},{"udid":"B","name":"iPad","state":"Booted","isAvailable":true,"dataPath":"/s/B/data"}]}}"#
+        let list = try! JSONDecoder().decode(SimDeviceList.self, from: Data(devices.utf8))
+        let simFolders = SimulatorScanner.deviceCacheFolders(list)
+        check(simFolders.count == SimulatorScanner.deviceCacheNames.count && simFolders.allSatisfy { $0.hasPrefix("/s/A/data/") }
+              && !simFolders.contains { $0.contains("Containers") }, "simulator caches: \(simFolders)")
+
+        check(PackageCacheScanner.nixDeadPaths("finding garbage collector roots...\n/nix/store/abc-foo\n/nix/store/def-bar/sub\n")
+              == ["/nix/store/abc-foo"], "nix dead paths")
+
+        let firmware = home + "/Library/Group Containers/K36.group.com.apple.configurator/Library/Caches/Firmware/iPhone.ipsw"
+        write(firmware)
+        check(FilesScanner.files(in: home + "/Library/Group Containers/K36.group.com.apple.configurator", withExtension: "ipsw", depth: 6)
+              == [firmware], "Configurator firmware")
+
+        // Agent worktrees: their artifacts are found, badged and blocked by a program working in the worktree.
+        mkdir(home + "/.claude/projects/-Users-me")
+        let worktree = home + "/.claude/worktrees/feature"
+        write(worktree + "/.git")
+        write(worktree + "/package.json")
+        write(worktree + "/node_modules/big/index.js", bytes: 1_100_000)
+        let nested = home + "/Developer/app/.claude/worktrees/fix"
+        write(nested + "/package.json")
+        write(nested + "/node_modules/x/index.js")
+        write(home + "/Developer/app/.claude/other/package.json")
+        mkdir(home + "/Developer/app/.claude/other/node_modules")
+        check(ProjectArtifactScanner.agentWorktreeRoots(home: home) == [home + "/.claude/worktrees"], "agent worktree roots")
+        let inProject = ProjectArtifactScanner().walk(home + "/Developer", context: ScanContext(home: home)).map(\.path)
+        check(inProject == [nested + "/node_modules"], "walk enters .claude/worktrees only: \(inProject)")
+        let report = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: []))
+        let item = report.items.first { $0.id == "project:\(worktree)/node_modules" }
+        check(item?.badges.first == "Agent worktree" && item?.blockedBy?.folders == [worktree], "worktree artifact item")
+        check(ProjectArtifactScanner.groupName(project: "/h/Dev/LogEditor/.claude/worktrees/paquet-1") == "LogEditor · paquet-1"
+              && ProjectArtifactScanner.groupName(project: "/h/Dev/LogEditor") == "LogEditor", "worktree group names")
+        check(AppCacheScanner.libraryContainers.contains("com.utmapp.UTM"), "UTM's container is never offered")
+        check(AppCacheScanner.groupVendor("6N38VWS5BX.ru.keepcoder.Telegram") == "ru.keepcoder"
+              && AppCacheScanner.groupVendor("group.com.docker.desktop") == "com.docker"
+              && AppCacheScanner.groupVendor("UBF8T346G9.ms") == nil && AppCacheScanner.groupVendor("UBF8T346G9.Office") == nil,
+              "group container vendors")
+
+        // APFS clones (pnpm, bun, cp -c): shared blocks are freed only when every clone goes.
+        let clones = home + "/clones"
+        mkdir(clones + "/tree")
+        mkdir(clones + "/outside")
+        FileManager.default.createFile(atPath: clones + "/tree/a", contents: Data((0..<4_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
+        let cloned = clonefile(clones + "/tree/a", clones + "/tree/b", 0) == 0 && clonefile(clones + "/tree/a", clones + "/outside/c", 0) == 0
+        if cloned {
+            let partly = DiskUsage.measure(clones + "/tree")!
+            check(partly.exclusive < 200_000 && partly.allocated >= 4_000_000 && partly.allocated < 4_400_000,
+                  "a clone outside keeps the shared blocks: \(partly)")
+            try? FileManager.default.removeItem(atPath: clones + "/outside/c")
+            let whole = DiskUsage.measure(clones + "/tree")!
+            check(whole.exclusive >= 4_000_000 && whole.exclusive < 4_400_000, "all clones inside: freed once: \(whole)")
+        } else {
+            check(false, "clonefile works in the temporary folder")
+        }
+
+        // A real process working in a folder blocks its item; the store names the folder.
+        let busyDir = home + "/Developer/server/node_modules"
+        mkdir(busyDir)
+        let sleeper = Process()
+        sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        sleeper.arguments = ["30"]
+        sleeper.currentDirectoryURL = URL(fileURLWithPath: busyDir)
+        try? sleeper.run()
+        try? await Task.sleep(for: .milliseconds(200))
+        let store = ScanStore()
+        store.refreshRunningLocations()
+        let busyItem = Item(id: "busy", category: .projects, title: "node_modules", detail: "", size: 1, safety: .safe,
+                            action: .remove([busyDir]), blockedBy: AppRef(name: "node_modules", folders: [busyDir]),
+                            roots: [home + "/Developer/server"])
+        let blocker = store.blockingApp(for: busyItem)
+        check(blocker?.name.contains("server/node_modules") == true && blocker?.canQuit == false, "busy folder blocks: \(blocker?.name ?? "nil")")
+        sleeper.terminate()
+        sleeper.waitUntilExit()
+        store.refreshRunningLocations()
+        check(store.blockingApp(for: busyItem) == nil, "free once the process ends")
+    }
+
+    /// Safety guards and targets for every Mac (second pass on Mole).
+    static func forEveryone() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let old = Date().addingTimeInterval(-60 * 86_400)
+        func age(_ path: String) {
+            let all = [path] + ((FileManager.default.enumerator(atPath: path)?.allObjects as? [String]) ?? []).map { path + "/" + $0 }
+            for item in all.reversed() { try? FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: item) }
+        }
+
+        // /private/var/folders: the listed targets and nothing else.
+        let system = PathGuard.SystemTemp(cache: home + "/C", temp: home + "/T", codeSign: home + "/X")
+        func allowed(_ path: String, _ root: String) -> Bool { PathGuard.isAllowedTemp(path, root: root, in: system) }
+        check(allowed(home + "/T/instrumentsAbC123.ktrace", home + "/T") && !allowed(home + "/T/metro-cache", home + "/T")
+              && !allowed(home + "/T/instruments.ktrace", home + "/T") && !allowed(home + "/T/x/instrumentsA.ktrace", home + "/T"),
+              "temp folder: Instruments recordings only")
+        check(allowed(home + "/C/clang/ModuleCache", home + "/C/clang") && !allowed(home + "/C/other/x", home + "/C/other")
+              && !allowed(home + "/C/clang", home + "/C"), "cache folder: clang's module cache")
+        check(allowed(home + "/C/app.x/com.apple.metal/1", home + "/C/app.x/com.apple.metal")
+              && allowed(home + "/C/com.apple.metal/1", home + "/C/com.apple.metal")
+              && !allowed(home + "/C/a/b/com.apple.metal/1", home + "/C/a/b/com.apple.metal"), "Metal caches one app deep")
+        check(allowed(home + "/X/com.google.Chrome.code_sign_clone/code_sign_clone.aB1", home + "/X/com.google.Chrome.code_sign_clone")
+              && !allowed(home + "/X/com.google.Chrome.code_sign_clone/other", home + "/X/com.google.Chrome.code_sign_clone")
+              && !allowed(home + "/X/other/code_sign_clone.aB1", home + "/X/other"), "code-signing copies only")
+        check(PathGuard.check(home + "/T/instrumentsAbC.ktrace", roots: [home + "/T"], home: "/Users/nobody", systemTemp: system) == .allowed
+              && PathGuard.check(home + "/T/metro-x", roots: [home + "/T"], home: "/Users/nobody", systemTemp: system) != .allowed,
+              "PathGuard applies the temp list")
+
+        write(home + "/T/instrumentsOld1.ktrace")
+        write(home + "/T/instrumentsNew1.ktrace")
+        write(home + "/T/metro-file")
+        try? FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home + "/T/instrumentsOld1.ktrace")
+        try? FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home + "/T/metro-file")
+        let compiler = XcodeScanner.compilerTempFiles(ScanContext(home: home), system: system)
+        check(compiler.first { $0.id == "xcode.instruments" }?.paths == [home + "/T/instrumentsOld1.ktrace"], "old recordings only")
+
+        write(home + "/C/app.one/com.apple.metal/old/x")
+        write(home + "/C/app.one/com.apple.metal/new/x")
+        age(home + "/C/app.one/com.apple.metal/old")
+        let metal = AppCacheScanner.metalCaches(ScanContext(home: home), system: system).first?.paths ?? []
+        check(metal == [home + "/C/app.one/com.apple.metal/old"], "Metal caches unchanged for a day: \(metal)")
+
+        let copy = home + "/X/com.google.Chrome.code_sign_clone/code_sign_clone.abc"
+        mkdir(copy + "/Google Chrome.app/Contents")
+        _ = (["CFBundleIdentifier": "com.google.Chrome"] as NSDictionary).write(toFile: copy + "/Google Chrome.app/Contents/Info.plist", atomically: true)
+        mkdir(home + "/X/com.google.Chrome.code_sign_clone/code_sign_clone.def/Other.app/Contents")
+        let clones = AppCacheScanner.codeSignClones(system: system)
+        check(clones.count == 1 && clones[0].paths == [copy] && clones[0].blockedBy?.bundleIDs == ["com.google.Chrome"],
+              "code-signing copies of the right app only")
+
+        // Project artifacts Git tracks, holding a repository or keys.
+        let repo = home + "/Developer/web"
+        write(repo + "/package.json")
+        write(repo + "/dist/app.js")
+        write(repo + "/node_modules/x/index.js")
+        write(repo + "/build/out.o")
+        write(repo + "/target/deploy/program-keypair.json")
+        write(repo + "/Cargo.toml")
+        write(repo + "/vendor/lib/.git/HEAD")
+        write(repo + "/composer.json")
+        // Above the 1 MB an item needs to be listed.
+        for big in ["dist/bundle.js", "target/deploy/program.so", "vendor/lib/big.php"] { write(repo + "/" + big, bytes: 1_100_000) }
+        check(ProjectArtifactScanner.innerProtection(repo + "/target") == .keys
+              && ProjectArtifactScanner.innerProtection(repo + "/vendor") == .repository
+              && ProjectArtifactScanner.innerProtection(repo + "/node_modules") == nil, "keys and nested repositories")
+        if let git = ToolLocator.usableGit() {
+            _ = await Shell.run(git, ["-C", repo, "init", "-q"])
+            _ = await Shell.run(git, ["-C", repo, "add", "dist/app.js", "package.json"])
+            let tracked = await ProjectArtifactScanner.gitTracked([(repo + "/dist", repo), (repo + "/node_modules", repo), (repo + "/build", repo)])
+            check(tracked == [repo + "/dist": .tracked], "Git-tracked artifacts: \(tracked)")
+            let report = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Developer"]))
+            let byPath = Dictionary(uniqueKeysWithValues: report.items.map { ($0.id, $0.action) })
+            check(byPath["project:\(repo)/dist"] == CleanAction.none && byPath["project:\(repo)/target"] == CleanAction.none
+                  && byPath["project:\(repo)/vendor"] == CleanAction.none, "protected artifacts have no action")
+        }
+
+        // Data of removed apps: untouched for 30 days, Application Support to the Trash.
+        check(AppCacheScanner.isBundleIDName("com.vendor.App") && !AppCacheScanner.isBundleIDName("Google")
+              && !AppCacheScanner.isBundleIDName("com.vendor") && !AppCacheScanner.isBundleIDName("1com.a.b"), "bundle ID names")
+        check(AppCacheScanner.belongs("com.unity3d.UnityEditor", to: ["com.unity3d.UnityEditor5.x"])
+              && AppCacheScanner.belongs("com.vendor.App.helper", to: ["com.vendor.App"])
+              && !AppCacheScanner.belongs("com.other.App", to: ["com.vendor.App"]), "installed app matching")
+        write(home + "/Library/Caches/com.example.macdustgone/cache.db", bytes: 2_000_000)
+        write(home + "/Library/Application Support/com.example.macdustgone/data.json", bytes: 1_000)
+        write(home + "/Library/Caches/com.example.macdustfresh/cache.db", bytes: 2_000_000)
+        age(home + "/Library/Caches/com.example.macdustgone")
+        age(home + "/Library/Application Support/com.example.macdustgone")
+        let apps = await AppCacheScanner().scan(ScanContext(home: home))
+        let gone = apps.items.first { $0.id == "app.removed:com.example.macdustgone" }
+        check(gone?.safety == .caution && gone?.absentApp == "com.example.macdustgone"
+              && apps.items.allSatisfy { $0.id != "app.removed:com.example.macdustfresh" }, "removed app data: \(String(describing: gone?.finderPaths))")
+
+        // Opened Mail attachments: only copies never edited.
+        let attachment = home + "/Mail Downloads/A1/report.pdf"
+        write(attachment)
+        check(FilesScanner.isUntouchedCopy(home + "/Mail Downloads/A1"), "a saved copy is untouched")
+        try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: attachment)
+        check(!FilesScanner.isUntouchedCopy(home + "/Mail Downloads/A1"), "an edited copy stays")
+
+        let renderDates: [String: Date] = ["/w/a-1-2-0-f.bmp": old, "/w/b-1-2-0-f.bmp": old.addingTimeInterval(10),
+                                           "/w/c-3-4-0-f.bmp": old, "/w/d-3-4-0-f.bmp": Date()]
+        let renders = AppCacheScanner.oldWallpaperRenders(Array(renderDates.keys), before: Date().addingTimeInterval(-7 * 86_400)) {
+            renderDates[$0]!
+        }
+        check(renders == ["/w/a-1-2-0-f.bmp", "/w/c-3-4-0-f.bmp"], "wallpaper renders: newest of each size stays: \(renders)")
+        // Ignored items and "Never touch" folders: hidden, and refused at cleanup.
+        let shown = Item(id: "a", category: .apps, title: "A", detail: "", size: 1, safety: .safe, action: .remove([home + "/keep/x"]))
+        let other = Item(id: "b", category: .apps, title: "B", detail: "", size: 1, safety: .safe, action: .remove([home + "/free/y"]))
+        let mixed = Item(id: "c", category: .apps, title: "C", detail: "", size: 1, safety: .safe,
+                         action: .remove([home + "/keep/z", home + "/free/z"]))
+        let visible = ScanStore.visible([shown, other, mixed], ignored: ["b"], neverTouch: [home + "/keep"]).map(\.id)
+        check(visible == ["c"], "ignored and never-touch items hidden: \(visible)")
+        check(ScanStore.settingsRefusal(other, ignored: ["b"], neverTouch: []) != nil
+              && ScanStore.settingsRefusal(mixed, ignored: [], neverTouch: [home + "/keep"]) != nil
+              && ScanStore.settingsRefusal(other, ignored: [], neverTouch: [home + "/keep"]) == nil, "refused at cleanup")
+
+        // Put Back: a fake Trash in a fake home.
+        let original = home + "/Projects/app/dist"
+        mkdir(home + "/Projects/app")
+        write(home + "/.Trash/dist/app.js")
+        let moved = TrashedPath(original: original, trashed: home + "/.Trash/dist")
+        check(TrashRestore.canPutBack(moved, home: home)
+              && !TrashRestore.canPutBack(TrashedPath(original: original, trashed: home + "/elsewhere/dist"), home: home)
+              && !TrashRestore.canPutBack(TrashedPath(original: home + "/Gone/dist", trashed: home + "/.Trash/dist"), home: home),
+              "put back only from the Trash to a free place in an existing folder")
+        let back = TrashRestore.putBack([moved], home: home)
+        check(back.restored == [moved] && DiskUsage.exists(original + "/app.js") && !DiskUsage.exists(home + "/.Trash/dist"), "put back")
+        check(TrashRestore.putBack([moved], home: home).failures.count == 1, "a second put back is refused")
+
+        // Round trip through the real Trash: Cleaner records where the item went, Put Back brings it back.
+        let trashMe = home + "/Developer/old/dist"
+        write(trashMe + "/bundle.js")
+        let trashItem = Item(id: "trash-me", category: .projects, title: "dist", detail: "", size: 10, safety: .caution,
+                             action: .trash([trashMe]), roots: [home + "/Developer/old"])
+        let trashed = await Cleaner.clean(trashItem, home: home)
+        if let record = trashed.trashed.first {
+            check(trashed.ok && record.original == trashMe && TrashRestore.isInTrash(record.trashed, home: NSHomeDirectory()),
+                  "the cleaner records where trashed paths went")
+            let restored = TrashRestore.putBack([record], home: NSHomeDirectory())
+            check(restored.restored.count == 1 && DiskUsage.exists(trashMe + "/bundle.js"), "put back from the real Trash")
+            if restored.restored.isEmpty { try? FileManager.default.removeItem(atPath: record.trashed) }
+        } else {
+            check(false, "trashing a fixture: \(trashed.message)")
+        }
+
+        check(Measure.changed(home + "/Library/Caches/com.example.macdustfresh", since: old.addingTimeInterval(86_400))
+              && !Measure.changed(home + "/Library/Caches/com.example.macdustgone", since: old.addingTimeInterval(86_400)), "deep change dates")
+    }
+
+    /// Paths that must never be deleted, whatever root a scanner bug gives them (its own parent, home, /).
+    static func safetyAudit() {
+        let home = "/Users/someone"
+        let dangerous = [
+            "/", "/Applications", "/Applications/Safari.app", "/Applications/Utilities/Terminal.app", "/System/Library",
+            "/Library/Keychains", "/usr/local/bin", "/private/etc/hosts", "/private/var/db", "/Users", "/Volumes/Backup",
+            home, home + "/Documents", home + "/documents/notes.txt", home + "/Desktop/a", home + "/DESKTOP/a",
+            home + "/Pictures/Photos Library.photoslibrary", home + "/Pictures/x.jpg", home + "/Music/Music/Media",
+            home + "/Movies/Film.mov", home + "/Movies/My Project.fcpbundle/x", home + "/Developer/app/Song.logicx/a",
+            home + "/Elsewhere/Photos.photoslibrary/database", home + "/Library/Keychains/login.keychain-db",
+            home + "/Library/Mobile Documents/com~apple~CloudDocs/a", home + "/Library/Mail/V10", home + "/Library/Messages/chat.db",
+            home + "/Library/Preferences/com.apple.finder.plist", home + "/.ssh/id_ed25519", home + "/.gnupg/a",
+            home + "/Developer/app/.git", home + "/Developer/app/.GIT/config", home + "/Developer/app/.git/objects/a",
+            home + "/.claude/projects/-Users-someone-app/memory/a.md", home + "/.claude/projects/-Users-someone-app",
+            home + "/Library", home + "/Library/Caches", home + "/Library/Application Support", home + "/Developer",
+            home + "/Downloads", home + "/.config", home + "/.cache", home + "/Library/Containers",
+            "relative/path", home + "/a/../Documents", home + "/a//b", home + "/a/./b", home + "/a/",
+        ]
+        let system = PathGuard.SystemTemp(cache: "/private/var/folders/xx/yy/C", temp: "/private/var/folders/xx/yy/T",
+                                          codeSign: "/private/var/folders/xx/yy/X")
+        var allowed: [String] = []
+        for path in dangerous {
+            let parent = (path as NSString).deletingLastPathComponent
+            for roots in [[parent], [home], ["/"], ["/Applications"], [home + "/Movies"]]
+                where PathGuard.check(path, roots: roots, home: home, systemTemp: system) == .allowed {
+                allowed.append("\(path) in \(roots)")
+            }
+        }
+        check(allowed.isEmpty, "dangerous paths refused: \(allowed)")
+        check(PathGuard.check("/Applications/Xcode-26.1.app", roots: ["/Applications"], home: home) == .allowed
+              && PathGuard.check("/Applications/Install macOS Tahoe.app", roots: ["/Applications"], home: home) == .allowed
+              && PathGuard.check("/Applications/Xcode-26.1.app/Contents", roots: ["/Applications"], home: home) != .allowed,
+              "only Xcode copies and macOS installers in /Applications")
+        check(PathGuard.check(home + "/Movies/CacheClip", roots: [home + "/Movies"], home: home) == .allowed
+              && PathGuard.check(home + "/Movies/CacheClip/a", roots: [home + "/Movies/CacheClip"], home: home) == .allowed,
+              "DaVinci's render cache stays allowed")
+        check(PathGuard.check("/private/var/folders/xx/yy/T/metro-cache", roots: ["/private/var/folders/xx/yy/T"], home: home,
+                              systemTemp: system) != .allowed
+              && PathGuard.check("/private/var/folders/xx/yy/C/clang/ModuleCache", roots: ["/private/var/folders/xx/yy/C"], home: home,
+                                 systemTemp: system) != .allowed, "temp folders: only the listed roots")
+
+        // Caches a shell variable moved to a folder that holds other things.
+        let real = NSHomeDirectory()
+        check(PackageCacheScanner.isUnsafeCacheFolder(real + "/Documents/uv", home: real)
+              && PackageCacheScanner.isUnsafeCacheFolder(real + "/Projects", home: real)
+              && PackageCacheScanner.isUnsafeCacheFolder(real, home: real)
+              && PackageCacheScanner.isUnsafeCacheFolder("/opt/cache", home: real)
+              && !PackageCacheScanner.isUnsafeCacheFolder(real + "/.pub-cache", home: real)
+              && !PackageCacheScanner.isUnsafeCacheFolder(real + "/Library/Caches/Yarn", home: real), "moved cache folders")
+        check(DiskUsage.mountPoints().contains("/"), "mount table read")
     }
 }

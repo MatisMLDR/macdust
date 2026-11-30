@@ -4,6 +4,27 @@ All notable changes to MacDust are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.2.0]
+
+- Ignore an item to stop seeing it (Settings lists ignored items, with "Show Again"). Items inside a "Never touch" folder are no longer listed either, and neither is ever cleaned
+- Put Back: the History page puts back what a cleanup moved to the Trash, while it is still there and its place is free
+- App caches: more browsers (Chrome Beta, Dev and Canary, Chromium, Edge and Brave channels, Dia, Comet, Opera, Helium, Yandex, Orion, Safari), Adobe media cache, Steam, Battle.net and Minecraft caches, Metal shader caches, browser copies left by a crash, old JetBrains Toolbox builds, the Chrome profiles agents drive (Antigravity, Chrome DevTools MCP), and the Handoff clipboard and wallpaper renders when macOS let them grow. With Full Disk Access, caches of sandboxed apps and of shared app containers
+- Data left by removed apps: caches, logs, window state, web data and Application Support folders of apps no longer installed and untouched for 30 days (Application Support goes to the Trash). Containers holding virtual machines or games are shown but never offered
+- Installers and backups: unfinished downloads, macOS installers kept after an upgrade, Mail attachments you opened and never edited, Apple Configurator firmware
+- AI tools: old versions of Cursor Agent and GitHub Copilot CLI, old Claude Code builds of Claude Desktop, old Codex app server releases and old agent-browser Chrome builds
+- Project build folders inside coding agents' worktrees (Claude Code, Codex, T3 Code), with an "Agent worktree" badge; `.terragrunt-cache` and `.nox`
+- Package managers: Expo, mise, pyenv and rbenv downloads, opam, RubyGems index, CPAN, Hex, kubectl, SonarQube, gcloud and az logs, and unused Nix store paths (`nix-store --gc`, rollback generations stay)
+- Xcode: the clang and Swift module cache of builds made outside Xcode (also with only the Command Line Tools), and Instruments recordings left unsaved. Android: the build cache of old Gradle plugins and the Gradle daemons' leftovers
+- Simulators: the caches inside shut-down simulators (downloaded assets, logs, app caches). A runtime with another ready copy is no longer called "Unused"
+- Docker: the build cache is split into layers no build used for a week (safe) and this week's, and it is pruned on the engine that was measured. A context pointing to a remote engine gives a notice instead of items
+- Logs and crash reports: only those older than a week. Snapshots made by other backup apps (Carbon Copy Cloner, Synology…) are counted apart
+- Sizes count blocks shared by APFS clones (pnpm and Bun installs, Finder copies) only when every clone goes, as for hard links
+- Busy items wait: a `node_modules` while a dev server runs from it, npx's cache while an MCP server runs from it, Gradle caches while a daemon runs, a worktree while an agent works in it
+- Safer: build folders that Git tracks files in, or that hold another repository or Solana keypairs, are never offered; Pictures, Music, Movies and photo or music libraries are never entered; paths are compared without case; a folder holding a mounted volume is refused; in `/Applications` only other copies of Xcode and macOS installers
+- Safer: the Maven repository goes to the Trash (`mvn install` puts your own builds there); Yarn's global cache is marked review (Plug'n'Play projects load from it); in `~/.pub-cache` only downloaded packages go, tools installed with `pub global activate` stay; a cache folder a variable moves to a folder that holds other things is left alone; device logs are marked review
+- No more system prompts: before Xcode's first launch, simulators and Xcode components are not queried (they would ask for an administrator password), and local snapshots are not read while a network volume is mounted
+- Fixed: Xcodes.app, a version manager, was offered as an old copy of Xcode
+
 ## [1.1.0]
 
 - AI models saved anywhere in your home folder are found by their contents: `hf download --local-dir` folders, Git clones of Hugging Face repositories, transformers / MLX / diffusers folders, and `.gguf`, `.safetensors`, `.onnx`… files of 200 MB or more. A folder that also holds your own files gives only its weights; Core ML models inside projects are left alone
