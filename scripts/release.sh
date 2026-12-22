@@ -54,7 +54,7 @@ codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "get-task-allow"
 
 print "→ Packaging $DMG"
 STAGE=$(mktemp -d)
-trap 'hdiutil detach -quiet "$STAGE/mnt" 2>/dev/null || true; rm -rf "$STAGE"' EXIT
+trap 'hdiutil detach -quiet -force "$STAGE/mnt" 2>/dev/null || true; rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/root/.background" dist
 ditto "$APP" "$STAGE/root/MacDust.app"
 ln -s /Applications "$STAGE/root/Applications"
@@ -95,7 +95,9 @@ then
 fi
 chflags hidden "$STAGE/mnt/.background" 2>/dev/null || true
 sync
-hdiutil detach -quiet "$STAGE/mnt"
+# Finder keeps the volume busy for a moment, or for as long as it copies files elsewhere. Everything is written by now.
+for _ in {1..10}; do hdiutil detach -quiet "$STAGE/mnt" 2>/dev/null && break; sleep 1; done
+if [[ -d "$STAGE/mnt/MacDust.app" ]]; then hdiutil detach -quiet -force "$STAGE/mnt"; fi
 rm -f "$DMG"
 hdiutil convert -quiet "$STAGE/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
 codesign --sign "$SIGN_ID" --timestamp "$DMG"
