@@ -1435,6 +1435,30 @@ struct MacDustChecks {
             let artifact = [(path: hostile + "/node_modules", project: hostile)]
             let tracked = await ProjectArtifactScanner.gitTracked(artifact), ignored = await ProjectArtifactScanner.gitIgnored(artifact)
             check(tracked.isEmpty && ignored.isEmpty && !DiskUsage.exists(proof), "a scan runs no command of the project's")
+
+            // A partial clone that lacks its .gitignore: Git would fetch it with the project's own ssh command.
+            let partial = dev + "/partial"
+            write(partial + "/sub/package.json")
+            write(partial + "/sub/node_modules/a", bytes: 1_100_000)
+            try? "node_modules/\n".write(toFile: partial + "/sub/.gitignore", atomically: true, encoding: .utf8)
+            func inPartial(_ arguments: [String]) async -> String { await Shell.run(git, ["-C", partial] + arguments).stdout }
+            _ = await Shell.run(git, ["init", "-q", partial])
+            _ = await inPartial(["add", "sub/.gitignore"])
+            let blob = await inPartial(["rev-parse", ":sub/.gitignore"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            _ = await inPartial(["update-index", "--skip-worktree", "sub/.gitignore"])
+            try? FileManager.default.removeItem(atPath: partial + "/sub/.gitignore")
+            try? FileManager.default.removeItem(atPath: partial + "/.git/objects/\(blob.prefix(2))/\(blob.dropFirst(2))")
+            for (key, value) in [("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"), ("remote.origin.promisor", "true"),
+                                 ("remote.origin.url", "ssh://nohost.invalid/x"), ("core.sshCommand", "touch '\(proof)'; false")] {
+                _ = await inPartial(["config", key, value])
+            }
+            _ = await inPartial(["check-ignore", "--", partial + "/sub/node_modules"])
+            check(DiskUsage.exists(proof), "the second trap works on a plain Git command")
+            try? FileManager.default.removeItem(atPath: proof)
+            let lacking = [(path: partial + "/sub/node_modules", project: partial)]
+            _ = await ProjectArtifactScanner.gitTracked(lacking)
+            _ = await ProjectArtifactScanner.gitIgnored(lacking)
+            check(!DiskUsage.exists(proof), "a scan fetches nothing for a project")
         }
 
         // Servers name their build from the project folder, or not at all.

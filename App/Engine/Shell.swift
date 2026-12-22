@@ -26,12 +26,13 @@ nonisolated enum Shell {
 
     /// `onLine` gets each line the tool prints (stdout and stderr) as it comes. Cancelling the calling task sends
     /// SIGINT, as Ctrl-C would, then SIGTERM 5 s later if the tool is still running.
-    static func run(_ tool: String, _ arguments: [String], timeout: TimeInterval = 60,
+    /// `environment` adds to, or replaces, the variables every tool gets.
+    static func run(_ tool: String, _ arguments: [String], timeout: TimeInterval = 60, environment: [String: String] = [:],
                     onLine: (@Sendable (String) -> Void)? = nil) async -> ShellResult {
         guard let executable = ToolLocator.path(of: tool) else {
             return ShellResult(status: -1, stdout: "", stderr: "\(tool): not found")
         }
-        let job = Job(executable: executable, arguments: arguments, timeout: timeout, onLine: onLine)
+        let job = Job(executable: executable, arguments: arguments, timeout: timeout, environment: environment, onLine: onLine)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: job.run()) }
@@ -58,10 +59,11 @@ private nonisolated final class Job: @unchecked Sendable {
     private let onLine: (@Sendable (String) -> Void)?
     private let state = LockedBox(State())
 
-    init(executable: String, arguments: [String], timeout: TimeInterval, onLine: (@Sendable (String) -> Void)?) {
+    init(executable: String, arguments: [String], timeout: TimeInterval, environment: [String: String],
+         onLine: (@Sendable (String) -> Void)?) {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        process.environment = ToolLocator.environment
+        process.environment = ToolLocator.environment.merging(environment) { _, added in added }
         process.currentDirectoryURL = URL(fileURLWithPath: ToolLocator.home)
         self.timeout = timeout
         self.onLine = onLine

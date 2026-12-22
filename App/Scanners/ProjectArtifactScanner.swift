@@ -185,12 +185,17 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
     }
 
     /// Every question to Git goes through here. A project someone else made (a zip, a shared folder) carries its own
-    /// `.git/config`, whose `core.fsmonitor` is a command Git runs to read the index: a scan must never run it. No hook
-    /// and no write to the index either.
+    /// `.git/config`, which can name commands: a scan must never run them. `core.fsmonitor` runs when Git reads the
+    /// index; `core.sshCommand`, `ext::` addresses and credential helpers when it fetches an object a partial clone
+    /// lacks (`check-ignore` reads a missing `.gitignore` that way). So no monitor, no hook, no write to the index, and no
+    /// fetch: the variables win over any setting of the project's.
     static func askGit(_ git: String, in project: String, _ arguments: [String]) async -> ShellResult {
         await Shell.run(git, ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false",
-                              "--no-optional-locks", "-C", project] + arguments, timeout: 60)
+                              "--no-optional-locks", "-C", project] + arguments,
+                        timeout: 60, environment: gitWithoutNetwork)
     }
+
+    static let gitWithoutNetwork = ["GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none", "GIT_TERMINAL_PROMPT": "0"]
 
     /// Artifacts in which Git tracks at least one file: one `git ls-files` per project. When Git cannot answer, the
     /// project's artifacts are `.unknown`.

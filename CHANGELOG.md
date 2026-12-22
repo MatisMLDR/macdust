@@ -21,7 +21,7 @@ All notable changes to MacDust are documented here. The format follows [Keep a C
   - Deno's cache keeps the databases of your scripts, wherever it was moved; emulator snapshots you saved go to the Trash; Claude Code's shell snapshots and pasted texts go only once old
   - Telegram media, DaVinci Resolve's render cache, conda packages, Terraform's plugin cache, untagged Docker images, Android sources, LM Studio runtimes and unavailable simulators are marked review
   - A build folder waits while a Node, Bun or Deno server works in its project; simulator caches while any simulator runs; DerivedData while something runs from it; Unity and Unreal folders while the editor is open
-- Security: a scan never runs a command named in a project's own Git config (`core.fsmonitor`). Before, scanning a project someone else prepared could run it
+- Security: a scan never runs a command named in a project's own Git config (`core.fsmonitor`, `core.sshCommand`…) and never fetches anything for it. Before, scanning a project someone else prepared could run it
 - Files that are only in iCloud are never downloaded by a scan
 - Each item says what its safety mark means; items MacDust only shows have an eye instead of a mark
 
