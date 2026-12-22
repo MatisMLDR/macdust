@@ -42,35 +42,27 @@ struct MacDustChecks {
         // Results kept between launches go to a temporary file too.
         setenv("MACDUST_SCAN_CACHE", (log as NSString).deletingLastPathComponent + "/LastScan.json", 1)
         check(ActivityLog.path == log, "checks log to a temporary file")
-        pathGuard()
-        artifactRules()
-        parsers()
-        simctl()
-        diskUsage()
-        await projectWalk()
-        cleanerRefusals()
-        await measure()
-        huggingFaceBlobs()
-        await modelFinder()
-        await movedFolders()
-        scanCache()
-        bubbles()
-        shellProfile()
-        androidParsers()
-        await androidFakeHome()
-        toolHomes()
-        await cacheSweep()
-        phaseBRules()
-        phaseBParsers()
-        await toolchainsFakeHome()
-        appLanguage()
-        await nestedArtifact()
-        await xcodeChecks()
-        dockerDetails()
-        await liveCleanup()
-        await fromMole()
-        await forEveryone()
-        safetyAudit()
+        // Suites share nothing but the counters: Tests/run.sh runs them in several processes (`MACDUST_SHARD=1/4`).
+        let suites: [(name: String, run: () async -> Void)] = [
+            ("pathGuard", pathGuard), ("artifactRules", artifactRules), ("parsers", parsers), ("simctl", simctl), ("diskUsage", diskUsage),
+            ("projectWalk", projectWalk), ("cleanerRefusals", cleanerRefusals), ("measure", measure), ("huggingFaceBlobs", huggingFaceBlobs),
+            ("modelFinder", modelFinder), ("movedFolders", movedFolders), ("scanCache", scanCache), ("bubbles", bubbles),
+            ("shellProfile", shellProfile), ("androidParsers", androidParsers), ("androidFakeHome", androidFakeHome), ("toolHomes", toolHomes),
+            ("cacheSweep", cacheSweep), ("phaseBRules", phaseBRules), ("phaseBParsers", phaseBParsers),
+            ("toolchainsFakeHome", toolchainsFakeHome), ("appLanguage", appLanguage), ("nestedArtifact", nestedArtifact),
+            ("xcodeChecks", xcodeChecks), ("dockerDetails", dockerDetails), ("liveCleanup", liveCleanup), ("fromMole", fromMole),
+            ("forEveryone", forEveryone), ("safetyAudit", safetyAudit), ("safeMeansSafe", safeMeansSafe), ("dataInGenerated", dataInGenerated),
+            ("largeFiles", largeFiles),
+            ("applications", applications), ("safeOnly", safeOnly),
+        ]
+        let shard = (ProcessInfo.processInfo.environment["MACDUST_SHARD"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
+        let (part, parts) = shard.count == 2 && shard[1] > 0 ? (shard[0], shard[1]) : (1, 1)
+        for (index, suite) in suites.enumerated() where index % parts == part - 1 {
+            let start = Date()
+            await suite.run()
+            let seconds = Date().timeIntervalSince(start)
+            if seconds > 1 { print(String(format: "  %@: %.1f s", suite.name, seconds)) }
+        }
         try? FileManager.default.removeItem(atPath: (log as NSString).deletingLastPathComponent)
         print(failures == 0 ? "OK: \(passed) checks" : "\(failures) failure(s), \(passed) passed")
         exit(failures == 0 ? 0 : 1)
@@ -551,6 +543,7 @@ struct MacDustChecks {
         write(avd + "/Pixel_8.ini")
         write(avd + "/Pixel_8.avd/userdata.img", bytes: 1_100_000)
         write(avd + "/Pixel_8.avd/snapshots/default_boot/ram.img", bytes: 1_100_000)
+        write(avd + "/Pixel_8.avd/snapshots/mine/ram.img", bytes: 1_100_000)
         let gradle = home + "/.gradle"
         write(gradle + "/wrapper/dists/gradle-8.7-bin/abc/gradle.zip", bytes: 1_100_000)
         write(gradle + "/wrapper/dists/gradle-8.10.2-bin/abc/gradle.zip", bytes: 1_100_000)
@@ -569,7 +562,9 @@ struct MacDustChecks {
         check(item("android.sdk:" + sdk + "/downloads") != nil, "unfinished SDK downloads")
         check(item("android.avd:Pixel_8")?.blockedBy?.processNames.contains("qemu-system-aarch64") == true, "AVD blocked by the emulator")
         let snapshots = item("android.snapshots:Pixel_8")
-        check(snapshots?.safety == .safe, "AVD snapshots")
+        check(snapshots?.safety == .safe, "AVD quick boot state")
+        let saved = item("android.savedsnapshots:Pixel_8")
+        check(saved?.safety == .caution && saved?.action == .trash([avd + "/Pixel_8.avd/snapshots/mine"]), "snapshots saved by hand go to the Trash")
         check(item("android.gradle:8.7")?.badges == ["Old version"] && item("android.gradle:8.7")?.action
               == .remove([gradle + "/caches/8.7", gradle + "/wrapper/dists/gradle-8.7-bin"]), "old Gradle version with its caches")
         check(item("android.gradle:8.10.2")?.badges == ["Most recent"], "newest Gradle version")
@@ -579,8 +574,9 @@ struct MacDustChecks {
               "caches of an Android Studio no longer installed")
         if let snapshots {
             let outcome = await Cleaner.clean(snapshots, home: home)
-            check(outcome.ok && !DiskUsage.exists(avd + "/Pixel_8.avd/snapshots") && DiskUsage.exists(avd + "/Pixel_8.avd/userdata.img"),
-                  "snapshots deleted, the AVD stays: \(outcome.message)")
+            check(outcome.ok && !DiskUsage.exists(avd + "/Pixel_8.avd/snapshots/default_boot") && DiskUsage.exists(avd + "/Pixel_8.avd/userdata.img")
+                  && DiskUsage.exists(avd + "/Pixel_8.avd/snapshots/mine/ram.img"),
+                  "the quick boot state is deleted, the AVD and saved snapshots stay: \(outcome.message)")
         }
     }
 
@@ -1128,6 +1124,32 @@ struct MacDustChecks {
                   && byPath["project:\(repo)/vendor"] == CleanAction.none, "protected artifacts have no action")
         }
 
+        // Build folders holding archives, DMGs, IPAs: to the Trash, not deleted for good.
+        let ios = home + "/Developer/ios"
+        write(ios + "/project.yml")
+        write(ios + "/build/App.xcarchive/Info.plist")
+        write(ios + "/build/export/App.ipa")
+        write(ios + "/build/Build/Intermediates.noindex/skipped.zip")
+        write(ios + "/build/SourcePackages/checkouts/lib/fixture.zip")
+        write(ios + "/build/Build/Products/Release/App", bytes: 1_100_000)
+        let shipped = ProjectArtifactScanner.shippedFiles(ios + "/build")
+        check(shipped == ["App.xcarchive", "export/App.ipa"], "shipped files in a build folder: \(shipped)")
+        write(home + "/Developer/tauri/target/release/bundle/dmg/App.dmg")
+        write(home + "/Developer/tauri/target/aarch64-apple-darwin/release/bundle/dmg/Deep.dmg")
+        check(ProjectArtifactScanner.shippedFiles(home + "/Developer/tauri/target") == ["release/bundle/dmg/App.dmg"],
+              "shipped files four levels deep at most")
+        write(home + "/Developer/plain/Package.swift")
+        write(home + "/Developer/plain/.build/debug/App", bytes: 1_100_000)
+        let projects = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Developer"]))
+        let archived = projects.items.first { $0.id == "project:\(ios)/build" }
+        let plain = projects.items.first { $0.id == "project:\(home)/Developer/plain/.build" }
+        check(archived?.safety == .caution && archived?.action == .trash([ios + "/build"]) && archived?.family == .builds
+              && archived?.badges.isEmpty == false, "a build folder with an archive goes to the Trash: \(String(describing: archived))")
+        check(plain?.safety == .safe && plain?.action == .remove([home + "/Developer/plain/.build"]) && plain?.family == .builds,
+              "a plain build folder is deleted: \(String(describing: plain))")
+        check(projects.items.first { $0.id == "project:\(repo)/vendor" }?.family == .dependencies
+              && projects.items.first { $0.id == "project:\(repo)/dist" }?.family == .outputs, "artifact families")
+
         // Data of removed apps: untouched for 30 days, Application Support to the Trash.
         check(AppCacheScanner.isBundleIDName("com.vendor.App") && !AppCacheScanner.isBundleIDName("Google")
               && !AppCacheScanner.isBundleIDName("com.vendor") && !AppCacheScanner.isBundleIDName("1com.a.b"), "bundle ID names")
@@ -1251,5 +1273,272 @@ struct MacDustChecks {
               && !PackageCacheScanner.isUnsafeCacheFolder(real + "/.pub-cache", home: real)
               && !PackageCacheScanner.isUnsafeCacheFolder(real + "/Library/Caches/Yarn", home: real), "moved cache folders")
         check(DiskUsage.mountPoints().contains("/"), "mount table read")
+    }
+
+    // MARK: What "Safe" promises
+
+    /// Data that looks like a cache and is not: no item marked Safe may ever take it.
+    static func safeMeansSafe() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let old = Date().addingTimeInterval(-60 * 86_400)
+        let traps = [
+            // Changes the IDE recorded in the user's files.
+            "Library/Caches/JetBrains/IntelliJIdea2025.1/LocalHistory/changes.storageData",
+            "Library/Caches/Google/AndroidStudio2024.2/LocalHistory/changes.storageData",
+            // Without these records the IDE deletes its Local History at the next start.
+            "Library/Caches/JetBrains/IntelliJIdea2025.1/caches/records.dat", "Library/Caches/Google/AndroidStudio2024.2/caches/records.dat",
+            "Library/Caches/JetBrains/IntelliJIdea2025.1/tasks/app.tasks.zip",
+            // What a web app saved to work offline.
+            "Library/Application Support/Slack/Service Worker/CacheStorage/a",
+            // Databases of the user's Deno scripts, the REPL's history.
+            "Library/Caches/deno/location_data/abc/kv.sqlite3", "Library/Caches/deno/deno_history.txt",
+            // An emulator state saved by hand.
+            ".android/avd/Pixel.avd/snapshots/before-migration/ram.bin",
+            // The shell of a running session, and texts pasted in it.
+            ".claude/shell-snapshots/snapshot-now.sh", ".claude/paste-cache/now.txt",
+            ".claude/projects/-Users-x/memory/a.md", ".claude/projects/-Users-x/s.jsonl", ".claude/settings.json",
+            // Scripts written by hand in a folder named `build`, in a project Git does not follow.
+            "Developer/tool/build/release.sh",
+            // Extensions' scripts, logins, offline music.
+            "Library/Application Support/Slack/Service Worker/ScriptCache/a", "Library/Application Support/Slack/Cookies",
+            "Library/Application Support/Spotify/PersistentCache/Storage/a",
+            "Library/Application Support/Code/User/History/a", "Library/Application Support/Code/Backups/a",
+            // Providers other projects link to.
+            ".terraform.d/plugin-cache/registry/a",
+            // Names the npm of an installed Node: Volta fails without it.
+            ".volta/tools/inventory/node/node-v20.1.0-npm",
+        ]
+        for trap in traps { write(home + "/" + trap, bytes: 1_200_000) }
+        let caches = ["Library/Caches/JetBrains/IntelliJIdea2025.1/index/a", "Library/Caches/Google/AndroidStudio2024.2/index/a",
+                      "Library/Caches/deno/npm/registry/a", "Library/Caches/deno/dep_analysis_cache_v2",
+                      ".android/avd/Pixel.avd/snapshots/default_boot/ram.bin", ".claude/cache/a", ".claude/shell-snapshots/snapshot-old.sh",
+                      "Library/Application Support/Slack/Cache/a", "Developer/app/build/XCBuildData/a", "Developer/app/.build/a",
+                      "Library/Caches/com.example.thing/org.sparkle-project.Sparkle/Installation/a", "Library/Caches/com.example.other.ShipIt/update/a",
+                      ".volta/tools/inventory/node/node-v20.1.0-darwin-arm64.tar.gz"]
+        for cache in caches { write(home + "/" + cache, bytes: 1_200_000) }
+        write(home + "/Library/Caches/com.example.fresh.ShipIt/update/a", bytes: 1_200_000)
+        for path in [".claude/shell-snapshots/snapshot-old.sh", "Library/Caches/com.example.thing/org.sparkle-project.Sparkle/Installation/a",
+                     "Library/Caches/com.example.thing/org.sparkle-project.Sparkle/Installation", "Library/Caches/com.example.thing/org.sparkle-project.Sparkle",
+                     "Library/Caches/com.example.other.ShipIt/update/a", "Library/Caches/com.example.other.ShipIt/update", "Library/Caches/com.example.other.ShipIt"] {
+            try? FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home + "/" + path)
+        }
+        fakeIDE(home + "/Applications/IntelliJ IDEA.app", bundleID: "com.jetbrains.intellij", dataDirectory: "IntelliJIdea2025.1")
+        fakeIDE(home + "/Applications/Android Studio.app", bundleID: "com.google.android.studio", dataDirectory: "AndroidStudio2024.2")
+        write(home + "/.android/avd/Pixel.ini")
+        write(home + "/Developer/tool/Package.swift")
+        write(home + "/Developer/app/Package.swift")
+        let context = ScanContext(home: home, projectRoots: [home + "/Developer"])
+        let scanners: [any CategoryScanner] = [AndroidScanner(), PackageCacheScanner(), ProjectArtifactScanner(), AppCacheScanner(),
+                                               AIToolsScanner(), AIModelScanner(), SystemScanner(), ToolchainScanner()]
+        var items: [Item] = []
+        await withTaskGroup(of: [Item].self) { group in
+            for scanner in scanners { group.addTask { await scanner.scan(context).items } }
+            for await found in group { items += found }
+        }
+        // Tools' own commands (brew, npm…) work on the real home: only paths are judged here.
+        let safe = items.filter(\.isSafeToClean).flatMap { item -> [String] in
+            switch item.action {
+            case .remove(let paths), .trash(let paths): paths
+            default: []
+            }
+        }.filter { $0.hasPrefix(home + "/") }
+        func taken(_ relative: String) -> Bool { safe.contains { home + "/" + relative == $0 || (home + "/" + relative).hasPrefix($0 + "/") } }
+        let lost = traps.filter(taken)
+        check(lost.isEmpty, "no Safe item takes the user's data: \(lost)")
+        let missed = caches.filter { !taken($0) }
+        check(missed.isEmpty, "caches still offered as Safe: \(missed)")
+        check(!taken("Library/Caches/com.example.fresh.ShipIt/update/a"), "an update that just arrived stays")
+        let tool = items.first { $0.id == "project:\(home)/Developer/tool/build" }
+        check(tool?.safety == .review, "a build folder nothing proves generated is not Safe: \(String(describing: tool?.safety))")
+        // Every Safe path passes the guard as well: nothing Safe is refused at cleanup.
+        let refused = items.filter(\.isSafeToClean).flatMap { item -> [String] in
+            guard case .remove(let paths) = item.action else { return [] }
+            return paths.filter { $0.hasPrefix(home + "/") && PathGuard.check($0, roots: item.roots, home: home) != .allowed }
+        }
+        check(refused.isEmpty, "Safe items are cleanable: \(refused)")
+        check(PackageCacheScanner.isDenoCache("npm") && PackageCacheScanner.isDenoCache("node_analysis_cache_v2-wal")
+              && !PackageCacheScanner.isDenoCache("location_data") && !PackageCacheScanner.isDenoCache("latest.txt"), "Deno's cache names")
+
+        // Git's word settles it: an ignored `build` is Safe, one it does not ignore is not.
+        if let git = ToolLocator.usableGit() {
+            let repo = home + "/Work/lib"
+            write(repo + "/Package.swift")
+            write(repo + "/build/a.o", bytes: 1_200_000)
+            _ = await Shell.run(git, ["-C", repo, "init", "-q"])
+            let before = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Work"])).items.first?.safety
+            try? "build/\n".write(toFile: repo + "/.gitignore", atomically: true, encoding: .utf8)
+            let after = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Work"])).items.first?.safety
+            check(before == .review && after == .safe, "Git-ignored build folders are Safe: \(String(describing: before)), \(String(describing: after))")
+        }
+    }
+
+    // MARK: Large files, duplicates, unused apps
+
+    static func fakeIDE(_ app: String, bundleID: String, dataDirectory: String) {
+        mkdir(app + "/Contents/Resources")
+        (["CFBundleIdentifier": bundleID] as NSDictionary).write(toFile: app + "/Contents/Info.plist", atomically: true)
+        try? #"{"dataDirectoryName":"\#(dataDirectory)"}"#.write(toFile: app + "/Contents/Resources/product-info.json", atomically: true, encoding: .utf8)
+    }
+
+    /// What tools keep for the user in folders that are otherwise generated, and programs still using them.
+    static func dataInGenerated() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let dev = home + "/Developer"
+        for marker in ["godot/project.godot", "dart/pubspec.yaml", "grunt/terragrunt.hcl", "grunt2/terragrunt.hcl", "clion/CMakeLists.txt",
+                       "android/app/build.gradle", "flutter/pubspec.yaml", "plain/build.gradle", "unity/ProjectSettings/a", "unity2/ProjectSettings/a"] {
+            write(dev + "/" + marker)
+        }
+        write(dev + "/godot/.godot/export_credentials.cfg", bytes: 1_100_000)
+        write(dev + "/dart/.dart_tool/sqflite_common_ffi/databases/notes.db", bytes: 1_100_000)
+        write(dev + "/grunt/.terragrunt-cache/h1/h2/module/terraform.tfstate", bytes: 1_100_000)
+        write(dev + "/grunt2/.terragrunt-cache/h1/h2/.terraform/terraform.tfstate", bytes: 1_100_000)
+        write(dev + "/unity/Temp/__Backupscenes/0.backup", bytes: 1_100_000)
+        write(dev + "/unity2/Temp/a", bytes: 1_100_000)
+        write(dev + "/clion/cmake-build-debug/results.csv", bytes: 1_100_000)
+        write(dev + "/android/app/build/intermediates/a", bytes: 1_100_000)
+        write(dev + "/android/app/build/outputs/mapping/release/mapping.txt")
+        write(dev + "/android/app/build/outputs/bundle/release/app-release.aab")
+        write(dev + "/flutter/build/.last_build_id", bytes: 1_100_000)
+        write(dev + "/flutter/build/app/outputs/bundle/release/app-release.aab")
+        write(dev + "/plain/build/intermediates/a", bytes: 1_100_000)
+        write(dev + "/plain/build/outputs/apk/debug/app-debug.apk")
+        let items = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [dev])).items
+        func item(_ path: String) -> Item? { items.first { $0.id == "project:\(dev)/\(path)" } }
+        for path in ["godot/.godot", "dart/.dart_tool", "grunt/.terragrunt-cache", "unity/Temp"] {
+            check(item(path) != nil && item(path)?.action.isActionable == false, "\(path) holds the user's data: shown only")
+        }
+        check(item("grunt2/.terragrunt-cache")?.action.isActionable == true, "a backend's name is not a state")
+        check(item("clion/cmake-build-debug")?.safety == .review && item("unity2/Temp")?.safety == .review, "folders programs write in are not Safe")
+        check(item("unity2/Temp")?.blockedBy?.processNames == ["Unity"], "Unity blocks its folders")
+        for path in ["android/app/build", "flutter/build"] {
+            check(item(path)?.safety == .caution && item(path)?.badges.contains("Holds archives") == true, "\(path) holds a release: to the Trash")
+        }
+        check(item("plain/build")?.safety == .safe, "a debug build is Safe: \(String(describing: item("plain/build")?.safety))")
+        // Breadth first: an archive near the top is seen before a deep tree uses up the limit.
+        for index in 0..<30 { mkdir(dev + "/deep/build/a/b\(index)/c") }
+        write(dev + "/deep/build/z/App.ipa")
+        check(ProjectArtifactScanner.shippedFiles(dev + "/deep/build", limit: 5) == ["z/App.ipa"], "shallow folders are read first")
+
+        // Servers name their build from the project folder, or not at all.
+        check(RunningProcesses.relativePaths(in: ["node", ".output/server/index.mjs", "--port=1", "/abs/x", "https://a/b"], from: "/w/site")
+              == ["/w/site/.output/server/index.mjs"], "relative arguments")
+
+        // An extension only a profile lists is installed.
+        let main = Data(#"[{"relativeLocation":"a.b-1.2.0"}]"#.utf8), profile = Data(#"[{"relativeLocation":"c.d-2.0.0"}]"#.utf8)
+        check(AppCacheScanner.leftoverExtensions(folders: ["a.b-1.1.0", "a.b-1.2.0", "c.d-2.0.0"], extensionsJSON: main, profiles: [profile, Data("[]".utf8)],
+                                                 obsolete: Data(#"{"c.d-2.0.0":true}"#.utf8)) == ["a.b-1.1.0"], "extensions of other profiles stay")
+        check(AppCacheScanner.leftoverExtensions(folders: ["a.b-1.1.0"], extensionsJSON: main, profiles: [Data("x".utf8)], obsolete: nil) == nil,
+              "a profile that cannot be read: nothing offered")
+        check(ToolLocator.environment["HOMEBREW_NO_AUTOREMOVE"] == "1", "brew cleanup uninstalls nothing")
+
+        // An app whose updates are listed apart still blocks the rest of its cache; a moved Deno folder is not swept.
+        let writer = home + "/Library/Caches/com.example.writer"
+        write(writer + "/org.sparkle-project.Sparkle/a", bytes: 1_100_000)
+        write(writer + "/fsCachedData/a", bytes: 1_100_000)
+        write(writer + "/Cache.db", bytes: 1_100_000)
+        let rest = AppCacheScanner().sweep(home + "/Library/Caches", owned: [], claimed: [writer + "/org.sparkle-project.Sparkle"], group: "g")
+        check(rest.count == 1 && rest[0].paths == [writer + "/Cache.db", writer + "/fsCachedData"] && rest[0].blockedBy?.bundleIDs == ["com.example.writer"],
+              "the rest of an app's cache waits for the app: \(rest.map(\.paths))")
+        check(AppCacheScanner.ownedDotCache.contains("deno"), "~/.cache/deno belongs to Deno's item")
+    }
+
+    static func largeFiles() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let downloads = home + "/Downloads"
+        write(downloads + "/report.pdf", bytes: 1_500_000)
+        write(downloads + "/sub/report (1).pdf", bytes: 1_500_000)
+        // The same file inside two folders is needed in both; a document that is a folder is not entered.
+        write(downloads + "/Game v1.0/data/a.pak", bytes: 1_600_000)
+        write(downloads + "/Game v2.0/data/a.pak", bytes: 1_600_000)
+        write(downloads + "/Novel.scriv/draft.bin", bytes: 1_700_000)
+        write(downloads + "/Novel copy.scriv/draft.bin", bytes: 1_700_000)
+        write(downloads + "/other.bin", bytes: 1_500_000)
+        // Same length, same first and last 64 KB, one byte apart in the middle: not a copy.
+        var bytes = Data(repeating: 7, count: 1_500_000)
+        bytes[700_000] = 8
+        FileManager.default.createFile(atPath: downloads + "/almost.pdf", contents: bytes)
+        try? FileManager.default.linkItem(atPath: downloads + "/almost.pdf", toPath: downloads + "/almost-link.pdf")
+        write(downloads + "/project/package.json")
+        write(downloads + "/project/report.pdf", bytes: 1_500_000)
+        write(downloads + "/Photos.photoslibrary/report.pdf", bytes: 1_500_000)
+        write(downloads + "/App (1).dmg", bytes: 1_500_000)
+        try? FileManager.default.createSymbolicLink(atPath: downloads + "/link.pdf", withDestinationPath: downloads + "/report.pdf")
+        try? FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-1_000)], ofItemAtPath: downloads + "/sub/report (1).pdf")
+
+        let files = LargeFilesScanner.files(in: downloads, minimum: 1_000_000, depth: 5)
+        let names = Set(files.map { String($0.path.dropFirst(downloads.count + 1)) })
+        check(names == ["report.pdf", "sub/report (1).pdf", "other.bin", "almost.pdf", "almost-link.pdf", "App (1).dmg", "Game v1.0/data/a.pak", "Game v2.0/data/a.pak"],
+              "no project, library or link is entered: \(names.sorted())")
+        let groups = await LargeFilesScanner.duplicates(files.filter { !$0.path.hasSuffix(".dmg") && !$0.path.hasSuffix("other.bin") }, root: downloads)
+        check(groups.count == 1 && groups[0].kept.path == downloads + "/sub/report (1).pdf" && groups[0].copies.map(\.path) == [downloads + "/report.pdf"],
+              "exact copies only, a loose one goes, the one in a folder stays: \(groups)")
+        func file(_ path: String, _ age: Double) -> LargeFilesScanner.File {
+            LargeFilesScanner.File(path: "/d/" + path, id: FileID(device: 1, inode: UInt64(age)), length: 1, allocated: 1, modified: .distantPast,
+                                   created: Date(timeIntervalSince1970: age))
+        }
+        check(LargeFilesScanner.isOriginal(file("film.mov", 9), before: file("film (1).mov", 1), root: "/d")
+              && LargeFilesScanner.isOriginal(file("Trip/a.mov", 9), before: file("Trip copy/a.mov", 1), root: "/d")
+              && LargeFilesScanner.isOriginal(file("Trip/a (1).mov", 9), before: file("a.mov", 1), root: "/d"), "which copy stays")
+        check(LargeFilesScanner.hasCopyName("/a/x (2).zip") && LargeFilesScanner.hasCopyName("/a/x copy 3.png") && LargeFilesScanner.hasCopyName("/a/x copie.png")
+              && !LargeFilesScanner.hasCopyName("/a/photocopy.png") && !LargeFilesScanner.hasCopyName("/a/report (final).pdf"), "names of copies")
+
+        let report = await LargeFilesScanner().scan(ScanContext(home: home, fullDiskAccess: true))
+        let own = report.items.filter { $0.id != "large.sounds" }
+        let actionable = own.filter(\.action.isActionable)
+        check(actionable.count == 1 && actionable.allSatisfy { item in
+            if case .trash = item.action { item.safety == .caution && item.unchanged?.isEmpty == false } else { false }
+        }, "the user's files only ever go to the Trash, marked Caution: \(own.map(\.id))")
+        guard let item = actionable.first else { return }
+        let copy = item.finderPaths.first ?? ""
+        check(Cleaner.refusal(copy, of: item, home: home) == nil, "an unchanged duplicate may go: \(Cleaner.refusal(copy, of: item, home: home) ?? "")")
+        try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(100)], ofItemAtPath: copy)
+        check(Cleaner.refusal(copy, of: item, home: home)?.contains("changed since the scan") == true, "one edited since the scan stays")
+        var gone = item
+        gone.unchanged = item.unchanged?.filter { $0.key != copy }
+        try? FileManager.default.removeItem(atPath: (item.markers.first ?? ""))
+        check(Cleaner.refusal(copy, of: gone, home: home)?.contains("gone since the scan") == true, "the last copy stays")
+        // Two copies forgotten for a year: only one of them can go.
+        let pair = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: pair) }
+        for name in ["film.mov", "film (1).mov", "llama.gguf"] { write(pair + "/Downloads/" + name, bytes: 101_000_000) }
+        let later = await LargeFilesScanner().scan(ScanContext(home: pair, fullDiskAccess: true, now: Date().addingTimeInterval(400 * 86_400)))
+        let taken = later.items.filter(\.action.isActionable).flatMap(\.finderPaths)
+        check(taken == [pair + "/Downloads/film (1).mov"], "every copy cannot go together, and models have their page: \(taken)")
+        // Old dates, but copied here now.
+        let old = [FileAttributeKey.modificationDate: Date().addingTimeInterval(-900 * 86_400), .creationDate: Date().addingTimeInterval(-900 * 86_400)]
+        try? FileManager.default.removeItem(atPath: pair + "/Downloads/film (1).mov")
+        try? FileManager.default.setAttributes(old, ofItemAtPath: pair + "/Downloads/film.mov")
+        let today = await LargeFilesScanner().scan(ScanContext(home: pair, fullDiskAccess: true))
+        check(!today.items.contains { $0.action.isActionable }, "a file added today is not forgotten: \(today.items.map(\.id))")
+        let closed = await LargeFilesScanner().scan(ScanContext(home: home, fullDiskAccess: false))
+        check(closed.items.allSatisfy { $0.id == "large.sounds" } && closed.notices.count == 1, "nothing is read without Full Disk Access")
+    }
+
+    static func applications() async {
+        let now = Date()
+        let long = now.addingTimeInterval(-200 * 86_400), recent = now.addingTimeInterval(-10 * 86_400)
+        typealias Usage = ApplicationsScanner.Usage
+        check(ApplicationsScanner.idleSince(Usage(lastOpened: long, added: recent), now: now) == long
+              && ApplicationsScanner.idleSince(Usage(lastOpened: recent, added: long), now: now) == nil
+              && ApplicationsScanner.idleSince(Usage(lastOpened: nil, added: long), now: now) == long
+              && ApplicationsScanner.idleSince(Usage(), now: now) == nil, "idle apps; unknown dates say nothing")
+        check(!ApplicationsScanner.isOffered(bundleID: "com.apple.Safari") && ApplicationsScanner.isOffered(bundleID: "com.apple.iMovieApp")
+              && ApplicationsScanner.isOffered(bundleID: "com.vendor.App"), "macOS's own apps are left out")
+        let items = await ApplicationsScanner().scan(ScanContext()).items
+        check(items.allSatisfy { $0.action == .none }, "apps are shown, never deleted")
+    }
+
+    static func safeOnly() {
+        func item(_ id: String, _ safety: Safety, _ action: CleanAction) -> Item {
+            Item(id: id, category: .apps, title: id, detail: "", size: 1, safety: safety, action: action)
+        }
+        let items = [item("safe", .safe, .remove(["/x/a"])), item("review", .review, .remove(["/x/b"])),
+                     item("caution", .caution, .trash(["/x/c"])), item("shown", .safe, .none)]
+        check(ScanStore.visible(items, ignored: [], neverTouch: [], safeOnly: true).map(\.id) == ["safe"], "Safe only")
+        check(ScanStore.visible(items, ignored: [], neverTouch: []).count == 4, "everything")
+        check(Set(CategoryID.allCases) == Set(Scanners.all.map(\.category)), "every category has its scanner")
     }
 }

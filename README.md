@@ -46,6 +46,8 @@ check. It reads your shell profile to find tools and caches moved to custom plac
 | **AI tools** | Claude Code transcripts, caches and old versions; Codex sessions, logs and caches; old versions of Cursor Agent, GitHub Copilot CLI, Claude Desktop's Claude Code, Codex's app server and agent-browser's Chrome |
 | **AI models** | Ollama, LM Studio, Hugging Face hub, llama.cpp, Whisper, Draw Things, DiffusionBee, PyTorch Hub, Chrome's on-device model, and models saved anywhere in your home folder: `hf download --local-dir` folders, Git clones of Hugging Face repositories, transformers / MLX / diffusers folders, `.gguf` and `.safetensors` files |
 | **Installers and backups** | `.dmg`, `.pkg`, `.xip`, `.ipsw`, `.iso`, `.apk` and `.ipa` files and unfinished downloads in Downloads, macOS installers kept after an upgrade, iPhone and iPad backups, device software updates and Apple Configurator firmware, Mail attachments you opened and never edited |
+| **Large files** | Forgotten downloads and exact duplicates in Downloads (to the Trash); shown only: big files in your other folders, and Photos, Messages, Mail, iCloud Drive, Podcasts, Music, Apple TV, Final Cut Pro, iMovie, GarageBand and Logic libraries, with where to shrink them |
+| **Applications** | Apps not opened for six months and the biggest ones, shown with their size: you remove them in the Finder |
 | **System** | Trash, app logs and crash reports older than a week |
 
 It also shows the **memory used by running developer tools**: simulators, emulators, VMs and IDEs.
@@ -61,6 +63,7 @@ It also shows the **memory used by running developer tools**: simulators, emulat
   the folder it deletes. Uncheck anything there.
 - **Each item is marked** *safe* (rebuilt on its own), *review* (rebuilt at a cost: a download, a long build) or
   *caution* (may hold data that cannot be rebuilt). *Caution* items go to the **Trash**, not deleted for good.
+- **Safe only.** One switch hides everything that is not marked *safe*, on every page, and unchecks it.
 - **The tool's own command when it has one**: `xcrun simctl`, `xcodebuild -deleteComponent`, `docker image rm`,
   `docker builder prune`, `brew cleanup`, `npm cache clean`, `uv cache clean`, `ollama rm`… Commands run without a
   shell, and never with `sudo`.

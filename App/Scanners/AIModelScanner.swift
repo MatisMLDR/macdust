@@ -239,7 +239,7 @@ nonisolated struct AIModelScanner: CategoryScanner {
         guard !old.isEmpty else { return [] }
         return [Candidate(id: "model.lmstudio.backends", category: category,
                           title: String(localized: "Old LM Studio runtimes (\(old.count))"), paths: old.map { root + "/" + $0 },
-                          safety: .safe, method: .remove, detail: old.joined(separator: ", "), group: "LM Studio",
+                          safety: .review, method: .remove, detail: old.joined(separator: ", "), group: "LM Studio",
                           note: String(localized: "Engine versions replaced by an update. LM Studio downloads a runtime again if you pick it."),
                           blockedBy: AppRef(name: "LM Studio", bundleIDs: ["ai.elementlabs.lmstudio"]), roots: [root])]
     }

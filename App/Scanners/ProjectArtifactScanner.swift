@@ -19,10 +19,19 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
             report.notices.append(Notice(text: String(localized: "Add your project folders in Settings to find their builds and node_modules.")))
         }
         let found = await Parallel.map(roots + agentRoots) { walk($0, context: context) }.flatMap { $0 }
-        let inner = await Parallel.map(found) { Self.innerProtection($0.path) }
-        let tracked = await Self.gitTracked(found.map { (path: $0.path, project: Self.projectRoot(of: ($0.path as NSString).deletingLastPathComponent, scanRoot: $0.root)) })
+        let inner = await Parallel.map(found) { found in
+            (protection: Self.innerProtection(found.path) ?? Self.userData(in: found.path, rule: found.match.rule).map(Protection.data),
+             shipped: found.match.rule.family == .builds
+                ? Self.shippedFiles(found.path) + (found.match.rule.name == "build" ? Self.androidReleases(found.path) : []) : [],
+             generated: found.match.safety != .safe || !Self.isOrdinaryName(found.path) || Self.looksGenerated(found.path))
+        }
+        let artifacts = found.map { (path: $0.path, project: Self.projectRoot(of: ($0.path as NSString).deletingLastPathComponent, scanRoot: $0.root)) }
+        let tracked = await Self.gitTracked(artifacts)
+        let ignored = await Self.gitIgnored(zip(artifacts, inner).filter { !$0.1.generated }.map(\.0))
         let candidates = zip(found, inner).map { found, inner in
-            candidate(for: found, context: context, agentRoots: agentRoots, protection: inner ?? tracked[found.path] ?? .none)
+            candidate(for: found, context: context, agentRoots: agentRoots,
+                      protection: inner.protection ?? tracked[found.path] ?? .none, shipped: inner.shipped,
+                      proven: inner.generated || ignored.contains(found.path))
         }
         report.items = await Measure.items(candidates)
         return report
@@ -37,6 +46,8 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         case repository
         /// It holds keys that exist nowhere else: `target/deploy/<program>-keypair.json` of a Solana program.
         case keys
+        /// It holds a file of the user's that no build makes again (`userData`).
+        case data(String)
         /// The project is a Git repository but Git could not be asked: to the Trash rather than deleted.
         case unknown
 
@@ -46,6 +57,7 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
             case .tracked: String(localized: "Git tracks files in this folder: MacDust leaves it alone.")
             case .repository: String(localized: "This folder holds another Git repository: MacDust leaves it alone.")
             case .keys: String(localized: "This folder holds keys (*-keypair.json) that may exist nowhere else: MacDust leaves it alone.")
+            case .data(let name): String(localized: "Holds \(name), which nothing makes again: MacDust leaves it alone.")
             }
         }
     }
@@ -65,6 +77,103 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return nil
     }
 
+    /// What a tool keeps for the user in a folder that is otherwise generated, nil when there is none: Godot's export
+    /// passwords and encryption key, the databases of a Dart program run on the Mac (sqflite), the copy of an unsaved
+    /// scene Unity leaves when it crashes, a Terraform state kept locally under Terragrunt's cache.
+    static func userData(in path: String, rule: ArtifactRule) -> String? {
+        switch rule.name {
+        case ".godot": return DiskUsage.exists(path + "/export_credentials.cfg") ? "export_credentials.cfg" : nil
+        case ".dart_tool": return DiskUsage.entries(path + "/sqflite_common_ffi/databases").first
+        case "Temp": return DiskUsage.exists(path + "/__Backupscenes") ? "__Backupscenes" : nil
+        case ".terragrunt-cache": return terraformState(in: path)
+        default: return nil
+        }
+    }
+
+    /// A `terraform.tfstate` (or its backup, or `terraform.tfstate.d`) anywhere under `path`. The one in `.terraform` only
+    /// names the backend.
+    static func terraformState(in path: String) -> String? {
+        var folders = [path]
+        var next = 0
+        while next < folders.count, next < 20_000 {
+            let dir = folders[next]
+            next += 1
+            for name in DiskUsage.entries(dir) {
+                if name.hasPrefix("terraform.tfstate") { return name }
+                guard name != ".terraform", name != ".git", let info = DiskUsage.info(dir + "/" + name), info.isDirectory, !info.isSymlink
+                else { continue }
+                folders.append(dir + "/" + name)
+            }
+        }
+        return nil
+    }
+
+    /// What an Android release leaves in Gradle's `outputs`: the bundle or APK as signed, and `mapping.txt`, the only way
+    /// to read that release's crash reports. In the module's own `build`, or one level down (Flutter's `build/app`).
+    static func androidReleases(_ path: String) -> [String] {
+        let modules = [""] + DiskUsage.entries(path).filter { DiskUsage.isDirectory(path + "/" + $0) }.map { $0 + "/" }
+        return modules.flatMap { module -> [String] in
+            var found: [String] = []
+            var folders = [(module + "outputs", 1)]
+            var next = 0
+            while next < folders.count, next < 500 {
+                let (relative, depth) = folders[next]
+                next += 1
+                for name in DiskUsage.entries(path + "/" + relative) {
+                    let child = relative + "/" + name
+                    switch (name as NSString).pathExtension.lowercased() {
+                    case "aab" where !name.lowercased().contains("debug"): found.append(child)
+                    case "apk" where name.lowercased().contains("release"): found.append(child)
+                    case "txt" where name == "mapping.txt": found.append(child)
+                    default:
+                        if depth < 6, let info = DiskUsage.info(path + "/" + child), info.isDirectory, !info.isSymlink {
+                            folders.append((child, depth + 1))
+                        }
+                    }
+                }
+            }
+            return found.sorted()
+        }
+    }
+
+    /// Files a build folder may hold that someone shipped or is about to ship: `xcodebuild archive -archivePath
+    /// build/App.xcarchive`, Flutter's `build/ios/archive` and `build/ios/ipa`, an exported .ipa or .pkg, a notarized
+    /// DMG or zip, Tauri's `target/release/bundle/dmg`. A new build does not give them back as they were: an
+    /// archive's dSYMs are the only way to read the crash reports of that build.
+    static let shippedExtensions: Set<String> = ["xcarchive", "ipa", "dmg", "pkg", "zip"]
+    /// Folders not entered while looking for them: bundles, Xcode's `.noindex` intermediates and index, checked-out
+    /// packages (their own zips are not the user's), Rust's and Gradle's intermediates.
+    static let shippedSkippedExtensions: Set<String> = ["app", "appex", "framework", "xcframework", "bundle", "dsym",
+                                                        "noindex", "swiftmodule", "build"]
+    static let shippedSkippedNames: Set<String> = ["SourcePackages", "checkouts", "artifacts", "node_modules", ".git",
+                                                   "deps", "incremental", ".fingerprint", "intermediates", "tmp"]
+
+    /// Shipped files in a build folder, relative to it, four levels deep at most
+    /// (`release/bundle/dmg/App.dmg` in `target`). Links are not followed; a tree of more than `limit` folders is
+    /// only partly read, the shallow ones first, so a huge one costs little.
+    static func shippedFiles(_ path: String, maxDepth: Int = 4, limit: Int = 2_000) -> [String] {
+        var found: [String] = []
+        // A folder and the depth of its entries' parent: the artifact's own entries are at depth 1.
+        var queue: [(relative: String, depth: Int)] = [("", 0)]
+        var read = 0
+        while read < limit, read < queue.count, found.count < 20 {
+            let (relative, depth) = queue[read]
+            read += 1
+            for name in DiskUsage.entries(relative.isEmpty ? path : path + "/" + relative) {
+                let child = relative.isEmpty ? name : relative + "/" + name
+                let ext = (name as NSString).pathExtension.lowercased()
+                if shippedExtensions.contains(ext) {
+                    found.append(child)
+                    continue
+                }
+                guard depth + 1 < maxDepth, !shippedSkippedExtensions.contains(ext), !shippedSkippedNames.contains(name),
+                      let info = DiskUsage.info(path + "/" + child), info.isDirectory, !info.isSymlink else { continue }
+                queue.append((child, depth + 1))
+            }
+        }
+        return found.sorted()
+    }
+
     /// True when `dir` or a folder above it holds `.git`.
     static func isInGitRepository(_ dir: String) -> Bool {
         var current = dir
@@ -78,26 +187,74 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
     /// Artifacts in which Git tracks at least one file: one `git ls-files` per project. When Git cannot answer, the
     /// project's artifacts are `.unknown`.
     static func gitTracked(_ artifacts: [(path: String, project: String)]) async -> [String: Protection] {
-        var result: [String: Protection] = [:]
         let byProject = Dictionary(grouping: artifacts.filter { isInGitRepository($0.project) }, by: \.project)
-        guard !byProject.isEmpty else { return result }
+        guard !byProject.isEmpty else { return [:] }
         guard let git = ToolLocator.usableGit() else {
+            var result: [String: Protection] = [:]
             for artifact in byProject.values.joined() { result[artifact.path] = .unknown }
             return result
         }
-        for (project, artifacts) in byProject {
+        return await perProject(byProject) { project, artifacts in
+            var result: [String: Protection] = [:]
             let relatives = artifacts.map { $0.path.hasPrefix(project + "/") ? String($0.path.dropFirst(project.count + 1)) : $0.path }
             let listed = await Shell.run(git, ["-C", project, "ls-files", "-z", "--"] + relatives, timeout: 60)
             guard listed.ok else {
                 for artifact in artifacts { result[artifact.path] = .unknown }
-                continue
+                return result
             }
             let files = listed.stdout.split(separator: "\0").map(String.init)
             for (artifact, relative) in zip(artifacts, relatives) where files.contains(where: { $0 == relative || $0.hasPrefix(relative + "/") }) {
                 result[artifact.path] = .tracked
             }
+            return result
         }
-        return result
+    }
+
+    /// Asks Git about each project, eight at a time, and gathers the answers (one project's paths are never another's).
+    private static func perProject<Value: Sendable>(
+        _ projects: [String: [(path: String, project: String)]],
+        _ ask: @escaping @Sendable (String, [(path: String, project: String)]) async -> [String: Value]) async -> [String: Value] {
+        await withTaskGroup(of: [String: Value].self) { group in
+            var waiting = projects.makeIterator()
+            func next() {
+                guard let (project, artifacts) = waiting.next() else { return }
+                group.addTask { await ask(project, artifacts) }
+            }
+            for _ in 0..<8 { next() }
+            var result: [String: Value] = [:]
+            for await answer in group {
+                result.merge(answer) { a, _ in a }
+                next()
+            }
+            return result
+        }
+    }
+
+    /// Names people also give to folders of their own: `build` may hold scripts written by hand. `.next`, `.build` or
+    /// `__pycache__` only ever come from a tool.
+    static let ordinaryNames: Set<String> = ["build", "bin", "obj", "target", "temp", "coverage", "intermediate", "deps", "out", "dist",
+                                             "storybook-static"]
+
+    static func isOrdinaryName(_ path: String) -> Bool { ordinaryNames.contains((path as NSString).lastPathComponent.lowercased()) }
+
+    /// Something in the folder that only a build tool leaves there: `CACHEDIR.TAG` (Cargo…), CMake's cache, Xcode's
+    /// build data, Gradle's intermediates, Flutter's build ID, MSBuild's restore file.
+    static func looksGenerated(_ path: String) -> Bool {
+        ["CACHEDIR.TAG", ".rustc_info.json", "CMakeCache.txt", "XCBuildData", "Build/Intermediates.noindex", "Intermediates.noindex",
+         "intermediates", ".last_build_id", "project.assets.json", "maven-status", "debug/.fingerprint", "release/.fingerprint"]
+            .contains { DiskUsage.exists(path + "/" + $0) }
+    }
+
+    /// Those a `.gitignore` leaves out: the project itself says they are generated. One `git check-ignore` per project.
+    static func gitIgnored(_ artifacts: [(path: String, project: String)]) async -> Set<String> {
+        let byProject = Dictionary(grouping: artifacts.filter { isInGitRepository($0.project) }, by: \.project)
+        guard !byProject.isEmpty, let git = ToolLocator.usableGit() else { return [] }
+        return Set(await perProject(byProject) { project, artifacts -> [String: Bool] in
+            let listed = await Shell.run(git, ["-c", "core.quotePath=false", "-C", project, "check-ignore", "--"] + artifacts.map(\.path),
+                                         timeout: 60)
+            let ignored = Set(listed.stdout.split(separator: "\n").map(String.init))
+            return Dictionary(artifacts.filter { ignored.contains($0.path) }.map { ($0.path, true) }, uniquingKeysWith: { a, _ in a })
+        }.keys)
     }
 
     /// Folders where coding agents keep their Git worktrees, one checkout (and one node_modules…) per task:
@@ -167,7 +324,8 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return found
     }
 
-    private func candidate(for found: Found, context: ScanContext, agentRoots: [String], protection: Protection) -> Candidate {
+    private func candidate(for found: Found, context: ScanContext, agentRoots: [String], protection: Protection,
+                           shipped: [String], proven: Bool) -> Candidate {
         let parent = (found.path as NSString).deletingLastPathComponent
         let project = Self.projectRoot(of: parent, scanRoot: found.root)
         let marker = found.match.markerIsInner ? found.path + "/" + found.match.markerName
@@ -188,15 +346,37 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         var note = found.match.rule.note
         if let reason = protection.note {
             (safety, method, note) = (.review, .none, reason)
-        } else if protection == .unknown {
-            safety = .caution
-            note += " " + String(localized: "Git could not say whether it tracks files here: goes to the Trash.")
+        } else {
+            if !shipped.isEmpty {
+                // A build folder is otherwise deleted for good, the archives and DMGs in it included.
+                safety = .caution
+                badges.insert(String(localized: "Holds archives"), at: 0)
+                let names = shipped.prefix(3).joined(separator: ", ")
+                    + (shipped.count > 3 ? String(localized: " and \(shipped.count - 3) more") : "")
+                note = String(localized: "Holds \(names): files you may have shipped, which no new build gives back as they were (an archive's dSYMs and an Android mapping.txt read that build's crash reports). Goes to the Trash.")
+            }
+            if safety == .safe, !proven {
+                safety = .review
+                note += " " + String(localized: "Git does not ignore this folder, and nothing in it shows that a tool made it: look inside first.")
+            }
+            if protection == .unknown {
+                safety = .caution
+                note += " " + String(localized: "Git could not say whether it tracks files here: goes to the Trash.")
+            }
         }
         return Candidate(id: "project:\(found.path)", category: category, title: relative, paths: [found.path],
                          safety: safety, method: method, detail: found.match.rule.kind + " · " + DisplayPath.tilde(found.path),
-                         group: Self.groupName(project: project), note: note, badges: badges,
-                         blockedBy: AppRef(name: relative, folders: [worktree ? project : found.path]),
+                         group: Self.groupName(project: project), family: found.match.rule.family, note: note, badges: badges,
+                         blockedBy: Self.engine(of: found.match, folder: worktree ? project : found.path)
+                            ?? AppRef(name: relative, folders: [worktree ? project : found.path]),
                          roots: [found.root], markers: [marker], lastUsed: lastUsed)
+    }
+
+    /// Unity and Unreal keep these folders open while a project is: any running editor blocks them.
+    static func engine(of match: ArtifactRules.Match, folder: String) -> AppRef? {
+        if match.markerName == "ProjectSettings" { return AppRef(name: "Unity", processNames: ["Unity"], folders: [folder]) }
+        if match.rule.kind == "Unreal" { return AppRef(name: "Unreal Editor", processNames: ["UnrealEditor", "UE4Editor"], folders: [folder]) }
+        return nil
     }
 
     /// The project's folder name; for a worktree Claude Code made in a project, `<project> · <worktree>`.

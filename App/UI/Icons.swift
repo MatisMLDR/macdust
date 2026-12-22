@@ -67,7 +67,9 @@ enum Icons {
         let paths: [String] = {
             switch item.action {
             case .remove(let paths), .trash(let paths): paths
-            default: []
+            // An app or a file only shown keeps its own icon.
+            case .none: item.finderPaths
+            case .run: []
             }
         }()
         if let path = paths.first, image(.file(path: path)) != nil { return .file(path: path) }

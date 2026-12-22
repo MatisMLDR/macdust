@@ -72,7 +72,7 @@ struct SettingsView: View {
                     Spacer()
                     Button("Open Privacy Settings") { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }
                 }
-                Text("Needed only to measure the Trash, Docker Desktop's disk image and sandboxed apps.")
+                Text("Needed to look at the Trash, your large files and duplicates, device backups, Docker Desktop's disk image and sandboxed apps.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

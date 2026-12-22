@@ -80,14 +80,13 @@ nonisolated struct SimulatorScanner: CategoryScanner {
 
         var items = runtimeItems(runtimes, list: list)
         items += deviceItems(list, context: context)
-        let anyBooted = list.devices.values.joined().contains { $0.isBooted }
         let testDevices = context.path("Library/Developer/XCTestDevices")
         let cacheCandidates = [
             Candidate(id: "sim.caches", category: category, title: String(localized: "CoreSimulator caches"),
                       paths: [context.path("Library/Developer/CoreSimulator/Caches")], safety: .safe,
                       group: String(localized: "Caches"),
                       note: String(localized: "Shared caches of the simulators, rebuilt at the next boot."),
-                      blockedBy: anyBooted ? AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"]) : nil,
+                      blockedBy: Self.simulatorApp,
                       roots: [context.path("Library/Developer/CoreSimulator")]),
             Candidate(id: "sim.logs", category: category, title: String(localized: "Simulator logs"),
                       paths: [context.path("Library/Logs/CoreSimulator")], safety: .safe,
@@ -98,11 +97,15 @@ nonisolated struct SimulatorScanner: CategoryScanner {
                       method: .commands([Self.xcrun(["--set", testDevices, "delete", "all"])]),
                       group: String(localized: "Simulators"),
                       note: String(localized: "Copies of simulators made by parallel testing. Xcode makes them again at the next parallel test run."),
+                      blockedBy: AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"], processNames: ["launchd_sim", "xcodebuild"]),
                       roots: [context.path("Library/Developer")]),
         ]
         items += await Measure.items(cacheCandidates + deviceCaches(list))
         return ScanReport(items: items)
     }
+
+    /// The Simulator app, or any booted simulator (each runs a `launchd_sim`), even one started without the app.
+    static let simulatorApp = AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"], processNames: ["launchd_sim"])
 
     static var firstLaunchNotice: Notice {
         Notice(text: String(localized: "Open Xcode once to finish its setup: until then, simulators cannot be listed without an administrator password."))
@@ -129,7 +132,7 @@ nonisolated struct SimulatorScanner: CategoryScanner {
                           safety: .safe, method: .remove,
                           detail: String(localized: "\(devices) shut-down simulator(s)"), group: String(localized: "Caches"),
                           note: String(localized: "Downloaded assets, logs, app caches and temporary files of the simulators that are shut down. Their apps and data stay. Rebuilt when they run again."),
-                          blockedBy: AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"], processNames: ["launchd_sim"]),
+                          blockedBy: Self.simulatorApp,
                           roots: folders)]
     }
 
@@ -154,7 +157,8 @@ nonisolated struct SimulatorScanner: CategoryScanner {
             let devices = twin ? [] : list.devices[runtime.runtimeIdentifier ?? ""] ?? []
             let booted = devices.filter(\.isBooted)
             var badges: [String] = []
-            let unusable = runtime.state.map { $0 != "Ready" } ?? false
+            // Any other state (being verified, installed or deleted) is not a reason to call it unusable.
+            let unusable = runtime.state?.caseInsensitiveCompare("Unusable") == .orderedSame
             if unusable { badges.append(String(localized: "Unusable")) }
             if outdated.contains(runtime.identifier) { badges.append(String(localized: "Outdated")) }
             if devices.isEmpty, !twin { badges.append(String(localized: "Unused")) }
@@ -204,9 +208,9 @@ nonisolated struct SimulatorScanner: CategoryScanner {
             var item = Item(id: "sim.unavailable", category: category,
                             title: String(localized: "Unavailable simulators (\(unavailable.count))"),
                             detail: unavailable.map(\.1.name).sorted().joined(separator: ", "),
-                            group: String(localized: "Simulators"), size: size, safety: .safe,
+                            group: String(localized: "Simulators"), size: size, safety: .review,
                             action: .run([Self.xcrun(["delete", "unavailable"])]),
-                            note: String(localized: "Their runtime is gone: they cannot boot any more."))
+                            note: String(localized: "Their runtime is gone: they cannot boot. Installed again, it would bring them back with their apps and data."))
             item.locations = unavailable.compactMap { Self.deviceFolder($0.1) }
             items.append(item)
         }

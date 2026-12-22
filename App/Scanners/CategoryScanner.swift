@@ -24,7 +24,8 @@ nonisolated protocol CategoryScanner: Sendable {
 nonisolated enum Scanners {
     static let all: [any CategoryScanner] = [
         XcodeScanner(), SimulatorScanner(), AndroidScanner(), DockerScanner(), PackageCacheScanner(), ToolchainScanner(),
-        ProjectArtifactScanner(), AppCacheScanner(), AIToolsScanner(), AIModelScanner(), FilesScanner(), SystemScanner(),
+        ProjectArtifactScanner(), AppCacheScanner(), AIToolsScanner(), AIModelScanner(), FilesScanner(), LargeFilesScanner(),
+        ApplicationsScanner(), SystemScanner(),
     ]
 }
 
@@ -40,6 +41,7 @@ nonisolated struct Candidate: Sendable {
     var method: Method = .byPolicy
     var detail: String? = nil
     var group: String? = nil
+    var family: ArtifactFamily? = nil
     var note: String? = nil
     var badges: [String] = []
     var blockedBy: AppRef? = nil
@@ -53,6 +55,8 @@ nonisolated struct Candidate: Sendable {
     var sizeIsEstimate = false
     /// Data of a removed app: refused at cleanup if an app with this bundle ID is installed again.
     var absentApp: String? = nil
+    /// The user's own files: refused at cleanup if one of these changed since the scan (path: modification date).
+    var unchanged: [String: FileStamp]? = nil
 }
 
 nonisolated enum Measure {
@@ -107,6 +111,8 @@ nonisolated enum Measure {
                     fingerprints: fingerprints, markers: candidate.markers, sizeIsEstimate: candidate.sizeIsEstimate)
         item.locations = present
         item.absentApp = candidate.absentApp
+        item.family = candidate.family
+        item.unchanged = candidate.unchanged
         return item
     }
 

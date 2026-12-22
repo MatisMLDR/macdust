@@ -104,12 +104,20 @@ nonisolated struct AndroidScanner: CategoryScanner {
                                         group: String(localized: "Virtual devices"),
                                         note: String(localized: "Deletes the emulator and its data."), badges: badges,
                                         blockedBy: Self.emulator, roots: [avdRoot]))
+            // `default_boot` is what the emulator saves on its own when it closes; any other one was saved by the user.
+            let snapshots = avdRoot + "/" + avd + "/snapshots"
+            let saved = Measure.subdirectories(snapshots).filter { ($0 as NSString).lastPathComponent != "default_boot" }
             candidates.append(Candidate(id: "android.snapshots:\(name)", category: category,
-                                        title: String(localized: "Snapshots of \(name)"),
-                                        paths: [avdRoot + "/" + avd + "/snapshots"], safety: isRunning ? .caution : .safe,
+                                        title: String(localized: "Quick boot state of \(name)"),
+                                        paths: [snapshots + "/default_boot"], safety: isRunning ? .caution : .safe,
                                         method: .remove, group: String(localized: "Emulator snapshots"),
-                                        note: String(localized: "Saved emulator states. The emulator keeps its apps and data; its next start is a cold boot."),
-                                        badges: badges, blockedBy: Self.emulator, roots: [avdRoot + "/" + avd]))
+                                        note: String(localized: "The state the emulator saves when it closes. It keeps its apps and data; its next start is a cold boot."),
+                                        badges: badges, blockedBy: Self.emulator, roots: [snapshots]))
+            candidates.append(Candidate(id: "android.savedsnapshots:\(name)", category: category,
+                                        title: String(localized: "Snapshots you saved in \(name)"), paths: saved, safety: .caution,
+                                        group: String(localized: "Emulator snapshots"),
+                                        note: String(localized: "Emulator states you saved by hand: they cannot be made again. Goes to the Trash."),
+                                        badges: badges, blockedBy: Self.emulator, roots: [snapshots]))
         }
         return candidates
     }
@@ -141,7 +149,7 @@ nonisolated struct AndroidScanner: CategoryScanner {
             PackageFolder(folder: "build-tools", group: String(localized: "Build tools"), safety: .review, note: again),
             PackageFolder(folder: "platforms", group: String(localized: "Platforms"), safety: .review,
                           note: String(localized: "Needed to build a project whose compileSdk is this level: Gradle downloads it again.")),
-            PackageFolder(folder: "sources", group: String(localized: "Sources"), safety: .safe,
+            PackageFolder(folder: "sources", group: String(localized: "Sources"), safety: .review,
                           note: String(localized: "Android source code shown by Android Studio. Downloaded again from the SDK Manager.")),
             PackageFolder(folder: "cmake", group: "CMake", safety: .review, note: again),
             PackageFolder(folder: "cmdline-tools", group: String(localized: "Command-line tools"), safety: .review, note: again),
@@ -326,13 +334,17 @@ nonisolated struct AndroidScanner: CategoryScanner {
         var candidates: [Candidate] = []
         for name in DiskUsage.entries(caches) where name.hasPrefix("AndroidStudio") && IDEDataDirs.isIDEDataDir(name) {
             let isCurrent = inUse.contains(name) || !known
+            let folder = caches + "/" + name
             candidates.append(Candidate(id: "android.studio.caches:\(name)", category: category,
                                         title: isCurrent ? String(localized: "Android Studio caches")
                                             : String(localized: "Android Studio \(IDEDataDirs.version(of: name)) caches"),
-                                        paths: [caches + "/" + name], safety: .safe,
+                                        paths: isCurrent ? IDEDataDirs.rebuiltCachePaths(folder) : [folder],
+                                        safety: isCurrent ? .safe : .caution,
                                         group: isCurrent ? String(localized: "Caches") : oldGroup,
-                                        note: String(localized: "Indexes and caches, rebuilt by Android Studio at its next start."),
-                                        badges: isCurrent ? [] : [oldBadge], blockedBy: Self.studio, roots: [caches]))
+                                        note: isCurrent
+                                            ? String(localized: "Indexes, rebuilt at the next start. Local History and the file system records it depends on stay.")
+                                            : String(localized: "Caches of a version that is no longer installed, with its Local History (the changes it recorded in your files). Goes to the Trash."),
+                                        badges: isCurrent ? [] : [oldBadge], blockedBy: Self.studio, roots: isCurrent ? [folder] : [caches]))
         }
         guard known else { return candidates }
         for name in DiskUsage.entries(support) where name.hasPrefix("AndroidStudio") && IDEDataDirs.isIDEDataDir(name)

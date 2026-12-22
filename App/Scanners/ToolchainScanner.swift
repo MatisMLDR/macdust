@@ -79,8 +79,14 @@ nonisolated struct ToolchainScanner: CategoryScanner {
         let voltaDefault = ((platform?["node"] as? [String: Any])?["runtime"] as? String).map { [$0] } ?? []
         candidates += versions(in: volta + "/tools/image/node", keep: Set(voltaDefault), group: "Volta", idPrefix: "tool.volta",
                                title: { "Node \($0)" }, note: String(localized: "Not Volta's default Node. A project pinned to it downloads it again."))
+        // Only the archives: `node/node-v<version>-npm` beside them names the npm of an installed Node, and Volta fails
+        // without it.
+        let inventory = volta + "/tools/inventory"
+        let archives = Measure.subdirectories(inventory).flatMap { folder in
+            DiskUsage.entries(folder).filter { $0.hasSuffix(".tar.gz") || $0.hasSuffix(".tgz") || $0.hasSuffix(".zip") }.map { folder + "/" + $0 }
+        }
         candidates.append(Candidate(id: "tool.volta.inventory", category: category, title: String(localized: "Volta downloads"),
-                                    paths: [volta + "/tools/inventory"], safety: .safe, group: "Volta",
+                                    paths: archives, safety: .safe, group: "Volta",
                                     note: String(localized: "Archives kept after installing tools."), roots: [volta + "/tools"]))
 
         for fnm in Set([Self.folder("FNM_DIR", default: "Library/Application Support/fnm", context: context),

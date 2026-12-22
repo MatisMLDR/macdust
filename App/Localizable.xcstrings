@@ -124,6 +124,16 @@
         }
       }
     },
+    "%@ offline web content": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contenu web hors ligne de %@"
+          }
+        }
+      }
+    },
     "%@ shared with other images stays.": {
       "localizations": {
         "fr": {
@@ -255,6 +265,16 @@
         }
       }
     },
+    "%lld copy(ies) with the same contents. %@ stays. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld copie(s) au contenu identique. %2$@ reste. Va à la Corbeille."
+          }
+        }
+      }
+    },
     "%lld download(s) in Downloads": {
       "localizations": {
         "fr": {
@@ -307,10 +327,40 @@
     },
     "%lld items": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
+          }
+        },
         "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld éléments"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld élément"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld éléments"
+                }
+              }
+            }
           }
         }
       }
@@ -321,6 +371,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld éléments dans %lld catégories"
+          }
+        }
+      }
+    },
+    "%lld items · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld éléments · %2$@"
           }
         }
       }
@@ -465,6 +525,16 @@
         }
       }
     },
+    "%lld to check by hand": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld à regarder soi-même"
+          }
+        }
+      }
+    },
     ".NET / Unity build": {
       "localizations": {
         "fr": {
@@ -481,6 +551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Build .NET"
+          }
+        }
+      }
+    },
+    "A Final Cut Pro library. In Final Cut Pro, File › Delete Generated Library Files removes its render files.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une bibliothèque Final Cut Pro. Dans Final Cut Pro, Fichier › Supprimer les fichiers de bibliothèque générés enlève ses fichiers de rendu."
           }
         }
       }
@@ -735,12 +815,32 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout"
+          }
+        }
+      }
+    },
     "All groups": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Tous les groupes"
+          }
+        }
+      }
+    },
+    "An iMovie library. In iMovie, Settings › Delete Render Files, then delete the events you no longer need.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une bibliothèque iMovie. Dans iMovie, Réglages › Supprimer les fichiers de rendu, puis supprime les événements inutiles."
           }
         }
       }
@@ -938,12 +1038,42 @@
         }
       }
     },
+    "Apple TV downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements d'Apple TV"
+          }
+        }
+      }
+    },
+    "Applications": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applications"
+          }
+        }
+      }
+    },
     "Apps": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Apps"
+          }
+        }
+      }
+    },
+    "Apps you have not opened for months, and the biggest ones.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps que tu n'as pas ouvertes depuis des mois, et les plus lourdes."
           }
         }
       }
@@ -1008,6 +1138,26 @@
         }
       }
     },
+    "Big files in your folders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gros fichiers dans tes dossiers"
+          }
+        }
+      }
+    },
+    "Biggest apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps les plus lourdes"
+          }
+        }
+      }
+    },
     "Build": {
       "localizations": {
         "fr": {
@@ -1034,6 +1184,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache de build inutilisé depuis une semaine"
+          }
+        }
+      }
+    },
+    "Build data (DerivedData)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données de build (DerivedData)"
           }
         }
       }
@@ -1068,6 +1228,16 @@
         }
       }
     },
+    "Builds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Builds"
+          }
+        }
+      }
+    },
     "Builds outside Xcode (swift build, swiftc, SourceKit-LSP)": {
       "localizations": {
         "fr": {
@@ -1084,6 +1254,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Par groupe"
+          }
+        }
+      }
+    },
+    "By type": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par type"
           }
         }
       }
@@ -1134,6 +1314,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caches de Homebrew, npm, pnpm, Yarn, pip, uv, Poetry, conda, CocoaPods, SwiftPM, Go, Cargo…"
+          }
+        }
+      }
+    },
+    "Caches of a version that is no longer installed, with its Local History (the changes it recorded in your files). Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches d'une version qui n'est plus installée, avec son historique local (les modifications qu'elle a enregistrées dans tes fichiers). Va à la Corbeille."
           }
         }
       }
@@ -1778,6 +1968,16 @@
         }
       }
     },
+    "Dependencies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dépendances"
+          }
+        }
+      }
+    },
     "DerivedData, device support files, archives and Xcode caches.": {
       "localizations": {
         "fr": {
@@ -2218,6 +2418,16 @@
         }
       }
     },
+    "Downloaded app updates": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour d'apps téléchargées"
+          }
+        }
+      }
+    },
     "Downloaded assets, logs, app caches and temporary files of the simulators that are shut down. Their apps and data stay. Rebuilt when they run again.": {
       "localizations": {
         "fr": {
@@ -2248,6 +2458,26 @@
         }
       }
     },
+    "Downloaded episodes. In Podcasts, open Downloaded and remove those you listened to.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épisodes téléchargés. Dans Podcasts, ouvre Téléchargés et enlève ceux que tu as écoutés."
+          }
+        }
+      }
+    },
+    "Downloaded films and shows. In the TV app, Library › Downloaded, then Remove Download.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Films et séries téléchargés. Dans l'app TV, Bibliothèque › Téléchargés, puis Supprimer le téléchargement."
+          }
+        }
+      }
+    },
     "Downloaded from Hugging Face into this folder (hf download --local-dir). What loads it from here needs it, or downloads it again. Goes to the Trash.": {
       "localizations": {
         "fr": {
@@ -2268,12 +2498,52 @@
         }
       }
     },
+    "Downloaded updates of %lld app(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour téléchargées de %lld app(s)"
+          }
+        }
+      }
+    },
     "Downloads a browser left unfinished, untouched for two days. They can no longer be resumed.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Téléchargements qu'un navigateur a laissés inachevés, intacts depuis deux jours. Ils ne peuvent plus être repris."
+          }
+        }
+      }
+    },
+    "Downloads you forgot, exact duplicates, big files in your folders and the libraries your apps manage.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements oubliés, doublons exacts, gros fichiers de tes dossiers et bibliothèques gérées par tes apps."
+          }
+        }
+      }
+    },
+    "Duplicate": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doublon"
+          }
+        }
+      }
+    },
+    "Duplicates in Downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doublons dans Téléchargements"
           }
         }
       }
@@ -2318,6 +2588,16 @@
         }
       }
     },
+    "Emulator states you saved by hand: they cannot be made again. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "États de l'émulateur enregistrés à la main : impossibles à recréer. Va à la Corbeille."
+          }
+        }
+      }
+    },
     "Encrypted": {
       "localizations": {
         "fr": {
@@ -2334,6 +2614,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Versions de moteurs remplacées par une mise à jour. LM Studio retélécharge un runtime si tu le choisis."
+          }
+        }
+      }
+    },
+    "Everything": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout"
           }
         }
       }
@@ -2428,6 +2718,16 @@
         }
       }
     },
+    "Forgotten downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements oubliés"
+          }
+        }
+      }
+    },
     "Freed with MacDust": {
       "localizations": {
         "fr": {
@@ -2458,6 +2758,16 @@
         }
       }
     },
+    "GarageBand and Logic sounds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sons de GarageBand et Logic"
+          }
+        }
+      }
+    },
     "Gemini Nano, behind Chrome's built-in AI features. Chrome downloads it again while they are on. Goes to the Trash.": {
       "localizations": {
         "fr": {
@@ -2484,6 +2794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Git n'a pas pu dire s'il suit des fichiers ici : va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Git does not ignore this folder, and nothing in it shows that a tool made it: look inside first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git n'ignore pas ce dossier, et rien dedans ne montre qu'un outil l'a créé : regarde d'abord dedans."
           }
         }
       }
@@ -2574,6 +2894,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Historique"
+          }
+        }
+      }
+    },
+    "Holds %@, which nothing makes again: MacDust leaves it alone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contient %@, que rien ne recrée : MacDust n'y touche pas."
+          }
+        }
+      }
+    },
+    "Holds %@: files you may have shipped, which no new build gives back as they were (an archive's dSYMs and an Android mapping.txt read that build's crash reports). Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contient %@ : des fichiers que tu as peut-être livrés, qu'aucun nouveau build ne redonne à l'identique (les dSYM d'une archive et le mapping.txt d'Android servent à lire les rapports de plantage de ce build). Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Holds archives": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contient des archives"
           }
         }
       }
@@ -2708,12 +3058,12 @@
         }
       }
     },
-    "Imported assets, rebuilt by Godot.": {
+    "Imported assets, rebuilt by Godot. The editor forgets the scenes and scripts left open and its breakpoints.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assets importés, recréés par Godot."
+            "value": "Assets importés, recréés par Godot. L'éditeur oublie les scènes et scripts restés ouverts et ses points d'arrêt."
           }
         }
       }
@@ -2724,6 +3074,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assets importés, recréés par Unity : la prochaine ouverture du projet prendra du temps."
+          }
+        }
+      }
+    },
+    "In the Finder, right-click a folder in iCloud Drive › Remove Download: it stays in iCloud.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le Finder, clic droit sur un dossier d'iCloud Drive › Supprimer le téléchargement : il reste dans iCloud."
           }
         }
       }
@@ -2758,22 +3118,12 @@
         }
       }
     },
-    "Indexes and caches, rebuilt at the next start: the IDE indexes your projects again.": {
+    "Indexes, rebuilt at the next start. Local History and the file system records it depends on stay.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Index et caches, recréés au prochain lancement : l'IDE réindexe tes projets."
-          }
-        }
-      }
-    },
-    "Indexes and caches, rebuilt by Android Studio at its next start.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Index et caches, recréés par Android Studio à son prochain lancement."
+            "value": "Index, recréés au prochain démarrage. L'historique local et les données dont il dépend restent."
           }
         }
       }
@@ -2858,6 +3208,16 @@
         }
       }
     },
+    "Instruments and loops, downloaded again when needed. Logic Pro › Sound Library Manager removes them. If you use neither app, delete these folders in the Finder (it asks for an administrator password).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruments et boucles, retéléchargés au besoin. Logic Pro › Gestionnaire de bibliothèque de sons les enlève. Si tu n'utilises aucune des deux apps, supprime ces dossiers dans le Finder (il demande un mot de passe administrateur)."
+          }
+        }
+      }
+    },
     "Interface Builder cache": {
       "localizations": {
         "fr": {
@@ -2874,6 +3234,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interrompu : une partie est peut-être déjà nettoyée. Relancez le nettoyage pour finir."
+          }
+        }
+      }
+    },
+    "It changed since you selected it: check it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a changé depuis ta sélection : vérifie-le à nouveau."
           }
         }
       }
@@ -2994,6 +3364,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Serveurs de langage et runtimes que l'app retélécharge quand un fichier en a besoin."
+          }
+        }
+      }
+    },
+    "Large files": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gros fichiers"
           }
         }
       }
@@ -3201,6 +3581,16 @@
         }
       }
     },
+    "Managed by their app": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gérés par leur app"
+          }
+        }
+      }
+    },
     "Manually": {
       "localizations": {
         "fr": {
@@ -3237,6 +3627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mémoire"
+          }
+        }
+      }
+    },
+    "Messages attachments": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pièces jointes de Messages"
           }
         }
       }
@@ -3301,6 +3701,16 @@
         }
       }
     },
+    "Modules downloaded again when a script needs them. The databases of your scripts (localStorage, Deno KV) stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules retéléchargés quand un script en a besoin. Les bases de données de tes scripts (localStorage, Deno KV) restent."
+          }
+        }
+      }
+    },
     "Most recent": {
       "localizations": {
         "fr": {
@@ -3361,6 +3771,16 @@
         }
       }
     },
+    "Music files": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers de Musique"
+          }
+        }
+      }
+    },
     "NDK (ndk-bundle)": {
       "localizations": {
         "fr": {
@@ -3381,22 +3801,32 @@
         }
       }
     },
-    "Needed only to measure the Trash, Docker Desktop's disk image and sandboxed apps.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utile seulement pour mesurer la Corbeille, l'image disque de Docker Desktop et les apps en bac à sable."
-          }
-        }
-      }
-    },
     "Needed to build a project whose compileSdk is this level: Gradle downloads it again.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Nécessaire pour compiler un projet dont le compileSdk est ce niveau : Gradle le retélécharge."
+          }
+        }
+      }
+    },
+    "Needed to look at the Trash, your large files and duplicates, device backups, Docker Desktop's disk image and sandboxed apps.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessaire pour voir la Corbeille, tes gros fichiers et doublons, les sauvegardes d'appareils, l'image disque de Docker Desktop et les apps en bac à sable."
+          }
+        }
+      }
+    },
+    "Never opened": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jamais ouverte"
           }
         }
       }
@@ -3561,6 +3991,36 @@
         }
       }
     },
+    "Not opened for %lld days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas ouverte depuis %lld jours"
+          }
+        }
+      }
+    },
+    "Not opened for %lld days. Check that it is not your only copy. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas ouvert depuis %lld jours. Vérifie que ce n'est pas ta seule copie. Va à la Corbeille."
+          }
+        }
+      }
+    },
+    "Not opened for months": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas ouvertes depuis des mois"
+          }
+        }
+      }
+    },
     "Not pyenv's global version. Virtual environments made with it stop working.": {
       "localizations": {
         "fr": {
@@ -3651,6 +4111,16 @@
         }
       }
     },
+    "Nothing marked Safe here": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien de marqué Sûr ici"
+          }
+        }
+      }
+    },
     "Nothing of it is left in the Trash to put back.": {
       "localizations": {
         "fr": {
@@ -3667,16 +4137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien à nettoyer ici"
-          }
-        }
-      }
-    },
-    "Nothing to free.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien à libérer."
           }
         }
       }
@@ -3891,6 +4351,16 @@
         }
       }
     },
+    "One of your own files: MacDust only shows where it is. Move it to another disk, or to the Trash in the Finder.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un de tes fichiers : MacDust montre seulement où il est. Déplace-le sur un autre disque, ou dans la Corbeille depuis le Finder."
+          }
+        }
+      }
+    },
     "Only projects untouched for %lld days": {
       "localizations": {
         "fr": {
@@ -3907,6 +4377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seuls les fichiers de poids partent : le dossier contient aussi d'autres fichiers."
+          }
+        }
+      }
+    },
+    "Only what apps and tools rebuild on their own. You review the list before anything is deleted.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement ce que les apps et outils recréent seuls. Tu relis la liste avant toute suppression."
           }
         }
       }
@@ -3961,12 +4441,12 @@
         }
       }
     },
-    "Optional. It lets MacDust measure the Trash, Docker Desktop's disk and sandboxed apps (Telegram, WhatsApp). Without it, those are skipped.": {
+    "Optional. It lets MacDust look at the Trash, your large files and duplicates, iPhone backups and sandboxed apps (Telegram, WhatsApp). Without it, those are skipped.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Facultatif. Il permet à MacDust de mesurer la Corbeille, le disque de Docker Desktop et les apps en bac à sable (Telegram, WhatsApp). Sans lui, ils sont ignorés."
+            "value": "Facultatif. Permet à MacDust de voir la Corbeille, tes gros fichiers et doublons, les sauvegardes d'iPhone et les apps en bac à sable (Telegram, WhatsApp). Sans lui, ils sont ignorés."
           }
         }
       }
@@ -4041,6 +4521,16 @@
         }
       }
     },
+    "Outputs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorties"
+          }
+        }
+      }
+    },
     "Overview": {
       "localizations": {
         "fr": {
@@ -4071,6 +4561,16 @@
         }
       }
     },
+    "Packages and build data shared by your Unity projects, downloaded or built again when a project opens. Licenses stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquets et données de build partagés par tes projets Unity, retéléchargés ou recréés à l'ouverture d'un projet. Les licences restent."
+          }
+        }
+      }
+    },
     "Packages downloaded again by the next pub get. Tools installed with pub global activate stay.": {
       "localizations": {
         "fr": {
@@ -4097,6 +4597,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modules Perl décompressés pour les compiler. Les modules installés et les sources téléchargées restent."
+          }
+        }
+      }
+    },
+    "Photos, videos and files of your chats, downloaded again from Telegram's cloud when you open them. Those of secret chats are not in the cloud: save the ones you want first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos, vidéos et fichiers de tes discussions, retéléchargés depuis le cloud de Telegram à l'ouverture. Ceux des échanges secrets n'y sont pas : enregistre d'abord ceux que tu veux garder."
+          }
+        }
+      }
+    },
+    "Photos, videos and files of your conversations. System Settings › General › Storage › Messages lists them by size.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos, vidéos et fichiers de tes conversations. Réglages Système › Général › Stockage › Messages les liste par taille."
           }
         }
       }
@@ -4137,6 +4657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les projets Plug'n'Play chargent leurs paquets depuis ce cache : relance yarn install dans ces projets après."
+          }
+        }
+      }
+    },
+    "Podcasts downloads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargements de Podcasts"
           }
         }
       }
@@ -4211,22 +4741,22 @@
         }
       }
     },
+    "Projects link to the providers in this folder: run terraform init in them again afterwards.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des projets pointent vers les providers de ce dossier : relance terraform init dedans ensuite."
+          }
+        }
+      }
+    },
     "Providers and modules downloaded again by terraform init.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Providers et modules retéléchargés par terraform init."
-          }
-        }
-      }
-    },
-    "Providers downloaded again by terraform init.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Providers retéléchargés par terraform init."
           }
         }
       }
@@ -4317,6 +4847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archives sources de Python gardées après la compilation d'une version. Les versions installées restent."
+          }
+        }
+      }
+    },
+    "Quick boot state of %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État de démarrage rapide de %@"
           }
         }
       }
@@ -4451,6 +4991,16 @@
         }
       }
     },
+    "Rebuilt by the next build. Programs CLion runs work in this folder: files they wrote go too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recréé au prochain build. Les programmes lancés par CLion travaillent dans ce dossier : les fichiers qu'ils ont écrits partent aussi."
+          }
+        }
+      }
+    },
     "Rebuilt by the next go build.": {
       "localizations": {
         "fr": {
@@ -4561,12 +5111,12 @@
         }
       }
     },
-    "Render cache, rebuilt when the timeline plays.": {
+    "Render cache, rebuilt when the timeline plays. Optimized media are kept there too: Resolve makes them again from the original footage, which takes a while.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache de rendu, recréé à la lecture de la timeline."
+            "value": "Cache de rendu, recréé à la lecture de la timeline. Les médias optimisés y sont aussi : Resolve les refait à partir des rushes d'origine, ce qui prend du temps."
           }
         }
       }
@@ -4721,12 +5271,22 @@
         }
       }
     },
-    "Saved emulator states. The emulator keeps its apps and data; its next start is a cold boot.": {
+    "Safe only": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "États enregistrés de l'émulateur. Il garde ses apps et ses données ; son prochain démarrage sera un démarrage à froid."
+            "value": "Sûr seulement"
+          }
+        }
+      }
+    },
+    "Safe only: just what apps and tools rebuild on their own. Nothing of yours, nothing to download again by hand.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sûr seulement : uniquement ce que les apps et outils recréent seuls. Rien à toi, rien à retélécharger à la main."
           }
         }
       }
@@ -4757,6 +5317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout sélectionner : %@"
+          }
+        }
+      }
+    },
+    "Select every safe item · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionner tout ce qui est sûr · %@"
           }
         }
       }
@@ -4871,6 +5441,16 @@
         }
       }
     },
+    "Show everything": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout afficher"
+          }
+        }
+      }
+    },
     "Show in Finder": {
       "localizations": {
         "fr": {
@@ -4897,6 +5477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Afficher le log dans le Finder"
+          }
+        }
+      }
+    },
+    "Shown for information: MacDust does not clean it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiché pour information : MacDust ne le nettoie pas."
           }
         }
       }
@@ -4971,12 +5561,12 @@
         }
       }
     },
-    "Snapshots of %@": {
+    "Snapshots you saved in %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snapshots de %@"
+            "value": "Instantanés que tu as enregistrés dans %@"
           }
         }
       }
@@ -5331,12 +5921,22 @@
         }
       }
     },
-    "Their runtime is gone: they cannot boot any more.": {
+    "The state the emulator saves when it closes. It keeps its apps and data; its next start is a cold boot.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leur runtime a disparu : ils ne peuvent plus démarrer."
+            "value": "L'état que l'émulateur enregistre en se fermant. Il garde ses apps et données ; son prochain démarrage sera à froid."
+          }
+        }
+      }
+    },
+    "Their runtime is gone: they cannot boot. Installed again, it would bring them back with their apps and data.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leur runtime a disparu : ils ne peuvent pas démarrer. Réinstallé, il les ferait revenir avec leurs apps et données."
           }
         }
       }
@@ -5367,6 +5967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce runtime n'existe que pour les modèles d'appareils qui en ont besoin."
+          }
+        }
+      }
+    },
+    "To remove it: Show in Finder, then drag it to the Trash (or run its own uninstaller). A month later, MacDust lists the data it left behind.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour l'enlever : Afficher dans le Finder, puis glisse-la dans la Corbeille (ou lance son désinstalleur). Un mois plus tard, MacDust liste les données qu'elle a laissées."
           }
         }
       }
@@ -5467,6 +6077,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Téléchargements inachevés"
+          }
+        }
+      }
+    },
+    "Unity shared cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache partagé d'Unity"
+          }
+        }
+      }
+    },
+    "Unreal derived data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données dérivées d'Unreal"
           }
         }
       }
@@ -5577,6 +6207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mis à jour à %@"
+          }
+        }
+      }
+    },
+    "Updates your apps downloaded more than two days ago. One that was not installed yet is downloaded again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour que tes apps ont téléchargées il y a plus de deux jours. Une mise à jour pas encore installée sera retéléchargée."
           }
         }
       }
@@ -5741,6 +6381,16 @@
         }
       }
     },
+    "What sites and web apps saved to work offline. Most download it again when you open them online; what you chose to keep offline in one of them goes too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que des sites et apps web ont enregistré pour marcher hors ligne. La plupart le retéléchargent quand tu les ouvres en ligne ; ce que tu as choisi de garder hors ligne part aussi."
+          }
+        }
+      }
+    },
     "What the container wrote outside its volumes is lost. Its image and volumes stay; docker compose up creates it again.": {
       "localizations": {
         "fr": {
@@ -5824,6 +6474,56 @@
         }
       }
     },
+    "Your large files, duplicates and libraries are listed only with Full Disk Access.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes gros fichiers, doublons et bibliothèques ne sont listés qu'avec l'accès complet au disque."
+          }
+        }
+      }
+    },
+    "Your messages and their attachments. In Mail, Mailbox › Erase Deleted Items and Erase Junk Mail.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes messages et leurs pièces jointes. Dans Mail, menu Boîte aux lettres : efface les éléments supprimés et le courrier indésirable."
+          }
+        }
+      }
+    },
+    "Your music. In Music, select downloaded albums › Remove Download: they stay in iCloud if you subscribe.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta musique. Dans Musique, sélectionne des albums téléchargés › Supprimer le téléchargement : ils restent dans iCloud si tu es abonné."
+          }
+        }
+      }
+    },
+    "Your photos. In Photos, Settings › iCloud, choose Optimize Mac Storage, and empty Recently Deleted.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes photos. Dans Photos, Réglages › iCloud, choisis Optimiser le stockage du Mac, et vide Suppressions récentes."
+          }
+        }
+      }
+    },
+    "an app update": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une mise à jour d'app"
+          }
+        }
+      }
+    },
     "and %lld more": {
       "localizations": {
         "fr": {
@@ -5870,6 +6570,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "les téléchargements"
+          }
+        }
+      }
+    },
+    "iCloud Drive files on this Mac": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers iCloud Drive sur ce Mac"
           }
         }
       }

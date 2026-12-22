@@ -29,7 +29,7 @@ nonisolated struct IgnoredItem: Codable, Sendable, Hashable, Identifiable {
 final class AppSettings {
     private enum Key {
         static let roots = "projectRoots", excluded = "excludedPaths", stale = "staleDays", transcripts = "transcriptDays"
-        static let ignored = "ignoredItems"
+        static let ignored = "ignoredItems", safeOnly = "safeOnly"
     }
 
     var projectRoots: [String] { didSet { defaults.set(projectRoots, forKey: Key.roots) } }
@@ -39,6 +39,8 @@ final class AppSettings {
     var ignoredItems: [IgnoredItem] {
         didSet { defaults.set(try? JSONEncoder().encode(ignoredItems), forKey: Key.ignored) }
     }
+    /// Only items marked Safe are listed, counted and selectable, on every page.
+    var safeOnly: Bool { didSet { defaults.set(safeOnly, forKey: Key.safeOnly) } }
     /// Takes effect at the next launch: Bundle picks its localization once.
     var language: AppLanguage {
         didSet {
@@ -59,6 +61,7 @@ final class AppSettings {
         staleDays = defaults.object(forKey: Key.stale) as? Int ?? 30
         transcriptDays = defaults.object(forKey: Key.transcripts) as? Int ?? 30
         ignoredItems = defaults.data(forKey: Key.ignored).flatMap { try? JSONDecoder().decode([IgnoredItem].self, from: $0) } ?? []
+        safeOnly = defaults.bool(forKey: Key.safeOnly)
         // The app's own domain only: `defaults.array(forKey:)` would also return macOS's global list.
         let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
         let chosen = AppLanguage(stored: own?[AppLanguage.key] as? [String])

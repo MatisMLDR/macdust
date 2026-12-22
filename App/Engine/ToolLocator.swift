@@ -37,6 +37,8 @@ nonisolated enum ToolLocator {
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
+        // `brew cleanup` would also uninstall formulae nothing depends on any more: those are an item of their own.
+        env["HOMEBREW_NO_AUTOREMOVE"] = "1"
         env["NO_COLOR"] = "1"
         if env["DEVELOPER_DIR"] == nil, let dir = developerDir() { env["DEVELOPER_DIR"] = dir }
         return env

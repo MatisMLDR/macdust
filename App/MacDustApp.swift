@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct MacDustApp: App {
     @State private var store: ScanStore = {
+        DiskUsage.neverDownloadCloudFiles()
         let store = ScanStore()
         store.restoreLastScan()
         return store

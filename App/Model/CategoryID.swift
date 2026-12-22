@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiable, Hashable {
-    case xcode, simulators, android, docker, packages, toolchains, projects, apps, aiTools, aiModels, files, system
+    case xcode, simulators, android, docker, packages, toolchains, projects, apps, aiTools, aiModels, files, largeFiles, applications, system
 
     var id: String { rawValue }
 
@@ -18,6 +18,8 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .aiTools: String(localized: "AI tools")
         case .aiModels: String(localized: "AI models")
         case .files: String(localized: "Installers & backups")
+        case .largeFiles: String(localized: "Large files")
+        case .applications: String(localized: "Applications")
         case .system: String(localized: "System")
         }
     }
@@ -35,6 +37,8 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .aiTools: "terminal"
         case .aiModels: "brain"
         case .files: "externaldrive"
+        case .largeFiles: "doc.on.doc"
+        case .applications: "square.grid.3x3"
         case .system: "trash"
         }
     }
@@ -52,6 +56,8 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .aiTools: String(localized: "Claude Code and Codex caches, old transcripts, sessions and versions for every config folder, and old builds of other agent tools.")
         case .aiModels: String(localized: "Downloaded models: Hugging Face, Ollama, LM Studio, Whisper, FluidAudio, llama.cpp, Chrome…")
         case .files: String(localized: "Installers and unfinished downloads, macOS installers, iPhone and iPad backups, device software and opened Mail attachments.")
+        case .largeFiles: String(localized: "Downloads you forgot, exact duplicates, big files in your folders and the libraries your apps manage.")
+        case .applications: String(localized: "Apps you have not opened for months, and the biggest ones.")
         case .system: String(localized: "Trash, logs and crash reports.")
         }
     }

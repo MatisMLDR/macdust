@@ -8,6 +8,7 @@ struct CategoryView: View {
 
     @State private var search = ""
     @State private var group: String?
+    @State private var family: ArtifactFamily?
     @State private var staleOnly = false
     @State private var sort = SortOrder.size
     @State private var focusedID: String?
@@ -24,6 +25,7 @@ struct CategoryView: View {
     private var items: [Item] {
         var items = allItems
         if let group { items = items.filter { $0.group == group } }
+        if let family { items = items.filter { $0.family == family } }
         if !search.isEmpty {
             items = items.filter { [$0.title, $0.detail, $0.groupName].contains { $0.localizedCaseInsensitiveContains(search) } }
         }
@@ -37,18 +39,33 @@ struct CategoryView: View {
         }
     }
 
+    /// Items MacDust only shows are dimmed among those it cleans, not on a page that holds nothing else (Applications).
+    private var dimsShownOnly: Bool { allItems.contains(where: \.action.isActionable) }
+
     private var selectedHere: [Item] { allItems.filter { store.selection.contains($0.id) } }
     private var focused: Item? { allItems.first { $0.id == focusedID } }
     private var groups: [String] { Array(Set(allItems.compactMap(\.group))).sorted() }
+    /// The families present (Projects: dependencies, builds, outputs, caches), in a fixed order.
+    private var families: [ArtifactFamily] { ArtifactFamily.allCases.filter { family in allItems.contains { $0.family == family } } }
 
     /// Every item of a group that can be cleaned (all DerivedData folders…).
     private func selectable(in group: String) -> [Item] {
         allItems.filter { $0.group == group && store.canSelect($0) }
     }
 
-    private func selectGroup(_ group: String) {
-        store.selection.formUnion(selectable(in: group).map(\.id))
+    private func selectable(in family: ArtifactFamily) -> [Item] {
+        allItems.filter { $0.family == family && store.canSelect($0) }
     }
+
+    /// The items the group and family filters leave, search aside, that can be cleaned: "Select all" takes them.
+    private var selectableInFilters: [Item] {
+        allItems.filter { item in
+            (group.map { item.group == $0 } ?? true) && (family.map { item.family == $0 } ?? true) && store.canSelect(item)
+        }
+    }
+
+    /// "Builds", "MacDust", "MacDust · Builds".
+    private var filterName: String { [group, family?.title].compactMap { $0 }.joined(separator: " · ") }
 
     /// Safe items shown in the list that can be cleaned.
     private var safeShown: [Item] { items.filter { $0.safety == .safe && store.canSelect($0) } }
@@ -91,11 +108,12 @@ struct CategoryView: View {
                 }
                 SelectionBar(count: selectedHere.count, size: ScanStore.total(selectedHere)) {
                     // A second click unselects what the first one selected.
-                    if let group {
-                        // A group is shown: one click takes all of it (every DerivedData folder…).
-                        let members = selectable(in: group)
+                    if group != nil || family != nil {
+                        // A group or a family is shown: one click takes all of it (every DerivedData folder, every
+                        // build of every project…).
+                        let members = selectableInFilters
                         Button { toggle(members) } label: {
-                            if allSelected(members) { Text("Deselect all: \(group)") } else { Text("Select all: \(group)") }
+                            if allSelected(members) { Text("Deselect all: \(filterName)") } else { Text("Select all: \(filterName)") }
                         }
                         .buttonStyle(GlassButtonStyle())
                         .disabled(members.isEmpty)
@@ -126,7 +144,8 @@ struct CategoryView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(category.title).font(.system(size: 17, weight: .semibold))
                     HStack(spacing: 8) {
-                        Text(Bytes.format(store.total(in: category))).monospacedDigit()
+                        Text(Bytes.format(store.total(in: category) > 0 ? store.total(in: category) : store.informativeTotal(in: category)))
+                            .monospacedDigit()
                         Rectangle().fill(Color.white.opacity(0.3)).frame(width: 1, height: 11)
                         Text("\(allItems.count) items")
                     }
@@ -141,12 +160,25 @@ struct CategoryView: View {
                         for item in items where item.safety == .safe && store.canSelect(item) { store.selection.insert(item.id) }
                     }
                     Button("Everything shown") { for item in items where store.canSelect(item) { store.selection.insert(item.id) } }
+                    if families.count > 1 {
+                        Section("By type") {
+                            ForEach(families, id: \.self) { family in
+                                let members = selectable(in: family)
+                                Button {
+                                    store.selection.formUnion(members.map(\.id))
+                                } label: {
+                                    Text(verbatim: "\(family.title) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
+                                }
+                                .disabled(members.isEmpty)
+                            }
+                        }
+                    }
                     if groups.count > 1 {
                         Section("By group") {
                             ForEach(groups, id: \.self) { name in
                                 let members = selectable(in: name)
                                 Button {
-                                    selectGroup(name)
+                                    store.selection.formUnion(members.map(\.id))
                                 } label: {
                                     Text(verbatim: "\(name) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
                                 }
@@ -183,6 +215,7 @@ struct CategoryView: View {
                     .menuStyle(.button).buttonStyle(.plain).fixedSize()
                 }
             }
+            if families.count > 1 { familyBar }
             GlassSearchField(text: $search)
             if category == .projects {
                 Toggle(isOn: $staleOnly) {
@@ -196,7 +229,8 @@ struct CategoryView: View {
                     LazyVStack(spacing: 2) {
                         ForEach(items) { item in
                             ItemRow(item: item, isChecked: binding(for: item), selectable: store.canSelect(item),
-                                    blockedBy: store.blockingApp(for: item), focused: focusedID == item.id) {
+                                    blockedBy: store.blockingApp(for: item), focused: focusedID == item.id,
+                                    dimmed: !item.action.isActionable && dimsShownOnly) {
                                 withAnimation(.spring(duration: 0.45, bounce: 0.2)) { focusedID = item.id }
                             }
                             .id(item.id)
@@ -208,7 +242,8 @@ struct CategoryView: View {
                 }
                 .overlay {
                     if items.isEmpty, !(state?.scanning ?? true) {
-                        Text(search.isEmpty ? "Nothing to clean here" : "No match").foregroundStyle(Theme.secondaryText)
+                        Text(!search.isEmpty ? "No match" : store.settings.safeOnly ? "Nothing marked Safe here" : "Nothing to clean here")
+                            .foregroundStyle(Theme.secondaryText)
                     }
                 }
             }
@@ -216,6 +251,19 @@ struct CategoryView: View {
         .padding(16)
         .frame(maxHeight: .infinity, alignment: .top)
         .glassPanel()
+    }
+
+    /// One chip per family: Projects can show only its builds, only its dependencies…
+    private var familyBar: some View {
+        HStack(spacing: 6) {
+            FilterChip(title: String(localized: "All"), selected: family == nil) { family = nil }
+            ForEach(families, id: \.self) { kind in
+                let members = allItems.filter { $0.family == kind }
+                FilterChip(title: kind.title, selected: family == kind) { family = family == kind ? nil : kind }
+                    .help("\(members.count) items · \(Bytes.format(ScanStore.total(members)))")
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     private var sortTitle: String {
@@ -296,7 +344,7 @@ struct CategoryView: View {
 
     /// Groups drawn as one bubble while every group is listed: DerivedData's many folders read as one thing.
     /// With the group filter set, its items get their own bubbles again.
-    static let mergedGroups: [CategoryID: Set<String>] = [.xcode: ["DerivedData"]]
+    static let mergedGroups: [CategoryID: Set<String>] = [.xcode: [XcodeScanner.derivedDataGroup]]
     static let groupBubblePrefix = "group:"
 
     /// The merged group whose bubble is focused.
@@ -315,7 +363,7 @@ struct CategoryView: View {
             } else {
                 bubbles.append(Bubble(id: item.id, title: bubbleTitle(item), value: item.size, valueText: Bytes.format(item.size),
                                       icon: Icons.source(for: item), checked: store.selection.contains(item.id),
-                                      focused: focusedID == item.id, dimmed: !store.canSelect(item)))
+                                      focused: focusedID == item.id, dimmed: !store.canSelect(item) && (item.action.isActionable || dimsShownOnly)))
             }
         }
         for (name, list) in members {
@@ -324,7 +372,7 @@ struct CategoryView: View {
             let id = Self.groupBubblePrefix + name
             bubbles.append(Bubble(id: id, title: name, value: total, valueText: Bytes.format(total),
                                   icon: Icons.source(for: list[0]), checked: allSelected(selectable),
-                                  focused: focusedID == id, dimmed: selectable.isEmpty))
+                                  focused: focusedID == id, dimmed: selectable.isEmpty && dimsShownOnly))
         }
         return BubbleMap.top(bubbles)
     }
@@ -337,8 +385,7 @@ struct CategoryView: View {
                     ProgressView()
                     Text("Analyzing…").foregroundStyle(Theme.secondaryText)
                 } else {
-                    Image(systemName: "sparkles").font(.system(size: 34)).foregroundStyle(Theme.mint)
-                    Text("Nothing to clean here").foregroundStyle(Theme.secondaryText)
+                    NothingHere()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -363,6 +410,30 @@ struct CategoryView: View {
     }
 }
 
+/// A filter that is on or off, in a row of them (the families of Projects).
+struct FilterChip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .foregroundStyle(selected ? .white : Theme.secondaryText)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(selected ? Theme.mint.opacity(0.24) : Color.white.opacity(hovering ? 0.1 : 0.06)))
+                .overlay(Capsule().strokeBorder(selected ? Theme.mint.opacity(0.5) : Color.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { hovering = $0 }
+    }
+}
+
 /// One line of the list: checkbox, icon, name, safety and size.
 struct ItemRow: View {
     @Environment(ScanStore.self) private var store
@@ -371,12 +442,13 @@ struct ItemRow: View {
     let selectable: Bool
     let blockedBy: AppRef?
     let focused: Bool
+    let dimmed: Bool
     let onFocus: () -> Void
     @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("", isOn: isChecked).toggleStyle(CheckboxStyle()).disabled(!selectable)
+            if item.action.isActionable { Toggle("", isOn: isChecked).toggleStyle(CheckboxStyle()).disabled(!selectable) }
             IconView(source: Icons.source(for: item), size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -391,8 +463,13 @@ struct ItemRow: View {
                 Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
                     .help("Quit \(blockedBy.name) first.")
             }
-            Image(systemName: item.safety.symbol).font(.system(size: 11)).foregroundStyle(item.safety.color)
-                .help("\(item.safety.title): \(item.safety.explanation)")
+            if item.action.isActionable {
+                Image(systemName: item.safety.symbol).font(.system(size: 11)).foregroundStyle(item.safety.color)
+                    .help("\(item.safety.title): \(item.safety.explanation)")
+            } else {
+                Image(systemName: "eye").font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
+                    .help("Shown for information: MacDust does not clean it.")
+            }
             Text((item.sizeIsEstimate ? "≤ " : "") + Bytes.format(item.size))
                 .font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondaryText)
                 .frame(minWidth: 64, alignment: .trailing)
@@ -404,7 +481,7 @@ struct ItemRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onFocus)
         .onHover { hovering = $0 }
-        .opacity(item.action.isActionable ? 1 : 0.6)
+        .opacity(dimmed ? 0.6 : 1)
         .contextMenu {
             if !item.finderPaths.isEmpty {
                 Button("Show in Finder", systemImage: "folder") { Finder.reveal(item.finderPaths) }
@@ -433,13 +510,17 @@ struct ItemDetailCard: View {
                 Text(item.detail).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondaryText)
                     .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                 HStack(spacing: 16) {
-                    SafetyBadge(safety: item.safety)
+                    if item.action.isActionable { SafetyBadge(safety: item.safety) }
                     if let lastUsed = item.lastUsed {
                         Label(lastUsed.relativeText, systemImage: "clock").foregroundStyle(Theme.secondaryText)
                     }
                     method
                 }
                 .font(.system(size: 12))
+                if item.action.isActionable {
+                    Text(item.safety.explanation).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let note = item.note {
                     Text(note).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

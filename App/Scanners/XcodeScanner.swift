@@ -77,6 +77,10 @@ nonisolated struct XcodeScanner: CategoryScanner {
         CFPreferencesCopyAppValue(key as CFString, "com.apple.dt.Xcode" as CFString) as? String
     }
 
+    /// The group of DerivedData's folders: what each project's builds made (products and intermediates, index,
+    /// packages, logs), apart from Xcode's archives and caches.
+    static let derivedDataGroup = String(localized: "Build data (DerivedData)")
+
     /// DerivedData's shared folders, by what they hold.
     static let derivedDataTitles: [String: String] = [
         "ModuleCache.noindex": String(localized: "Module cache"),
@@ -130,7 +134,8 @@ nonisolated struct XcodeScanner: CategoryScanner {
                 note = sizes.map { "\($0.key) \(Bytes.format($0.value))" }.joined(separator: " · ") + ". " + note
             }
             return Candidate(id: "xcode.derived:\(scope)\(name)", category: category, title: title, paths: [path],
-                             safety: .safe, detail: detail, group: "DerivedData", note: note, badges: badges,
+                             safety: .safe, detail: detail, group: Self.derivedDataGroup, note: note, badges: badges,
+                             blockedBy: AppRef(name: title, folders: [path]),
                              roots: [root], lastUsed: info.lastAccessed, knownSize: parts.reduce(0) { $0 + $1.1 })
         }
     }

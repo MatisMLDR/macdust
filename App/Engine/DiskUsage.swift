@@ -273,6 +273,12 @@ nonisolated enum DiskUsage {
                     length: Int64(st.st_size))
     }
 
+    /// Files that are only in iCloud (or another cloud provider) stay there: without this, measuring or listing one
+    /// would download it. For the whole process, once at launch; reading such a file then fails instead.
+    static func neverDownloadCloudFiles() {
+        _ = setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+    }
+
     /// Names in a directory, empty when it cannot be read.
     static func entries(_ path: String) -> [String] {
         (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []

@@ -14,6 +14,14 @@ enum Route: Hashable {
         }
     }
 
+    /// Pages that list what can be cleaned: "Safe only" applies to them.
+    var listsItems: Bool {
+        switch self {
+        case .dashboard, .category: true
+        case .running, .history: false
+        }
+    }
+
     var title: String {
         switch self {
         case .dashboard: String(localized: "MacDust")
@@ -84,6 +92,7 @@ struct RootView: View {
             }
             Text(route.title).font(Theme.display(21)).lineLimit(1)
             Spacer(minLength: 16)
+            if route.listsItems { SafeOnlySwitch().padding(.trailing, 8) }
             if store.isScanning {
                 ProgressView().controlSize(.small)
                 Text("Analyzing…").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)

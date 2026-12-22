@@ -34,6 +34,61 @@ struct SafetyBadge: View {
     }
 }
 
+/// "Everything | Safe only": what the pages list, count and let the user select.
+struct SafeOnlySwitch: View {
+    @Environment(ScanStore.self) private var store
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(String(localized: "Everything"), on: false)
+            segment(String(localized: "Safe only"), on: true)
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.white.opacity(0.08)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
+        .help("Safe only: just what apps and tools rebuild on their own. Nothing of yours, nothing to download again by hand.")
+        .disabled(store.cleanup?.finished == false)
+    }
+
+    private func segment(_ title: String, on: Bool) -> some View {
+        let selected = store.settings.safeOnly == on
+        return Button {
+            withAnimation(.easeInOut(duration: 0.25)) { store.setSafeOnly(on) }
+        } label: {
+            HStack(spacing: 5) {
+                if on {
+                    Image(systemName: Safety.safe.symbol).font(.system(size: 11))
+                        .foregroundStyle(Safety.safe.color.opacity(selected ? 1 : 0.6))
+                }
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(selected ? .white : Theme.secondaryText)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            .background(Capsule().fill(Color.white.opacity(selected ? 0.18 : 0)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A page with nothing to list: why, and with "Safe only" on, the way back to everything.
+struct NothingHere: View {
+    @Environment(ScanStore.self) private var store
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles").font(.system(size: 34)).foregroundStyle(Theme.mint)
+            if store.settings.safeOnly {
+                Text("Nothing marked Safe here").foregroundStyle(Theme.secondaryText)
+                Button("Show everything") { withAnimation { store.setSafeOnly(false) } }.buttonStyle(GlassButtonStyle(compact: true))
+            } else {
+                Text("Nothing to clean here").foregroundStyle(Theme.secondaryText)
+            }
+        }
+    }
+}
+
 struct Tag: View {
     let text: String
 
@@ -96,7 +151,7 @@ struct FullDiskAccessBanner: View {
                 Image(systemName: "lock.shield.fill").foregroundStyle(Theme.mint)
                 Text("Full Disk Access is off").font(.system(size: 13, weight: .semibold))
             }
-            Text("Optional. It lets MacDust measure the Trash, Docker Desktop's disk and sandboxed apps (Telegram, WhatsApp). Without it, those are skipped.")
+            Text("Optional. It lets MacDust look at the Trash, your large files and duplicates, iPhone backups and sandboxed apps (Telegram, WhatsApp). Without it, those are skipped.")
                 .font(.system(size: 11)).foregroundStyle(Theme.secondaryText).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Open Settings") { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }

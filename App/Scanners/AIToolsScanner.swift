@@ -5,7 +5,7 @@ import Foundation
 /// Folders whose role is not known are listed without an action.
 nonisolated struct AIToolsScanner: CategoryScanner {
     let category = CategoryID.aiTools
-    static let codexApp = AppRef(name: "ChatGPT / Codex", bundleIDs: ["com.openai.codex"])
+    static let codexApp = AppRef(name: "ChatGPT / Codex", bundleIDs: ["com.openai.codex"], processNames: ["codex"])
 
     func scan(_ context: ScanContext) async -> ScanReport {
         var candidates: [Candidate] = []
@@ -31,10 +31,16 @@ nonisolated struct AIToolsScanner: CategoryScanner {
         let key = isDefault ? "" : ":" + root
         let group = Self.label("Claude Code", root: root, defaultRoot: context.path(".claude"), home: context.home)
         var candidates: [Candidate] = []
-        let caches = ["cache", "paste-cache", "shell-snapshots", "telemetry", "debug", "statsig", "downloads"]
+        let caches = ["cache", "telemetry", "debug", "statsig", "downloads"]
         let nodeCache = context.path("Library/Caches/claude-cli-nodejs")
+        // A running session reads its shell snapshot at every command, and a resumed one the texts pasted in it: only
+        // those as old as the transcripts offered below, and a month at least (a session may stay open for weeks).
+        let sessionCutoff = context.now.addingTimeInterval(-Double(max(30, context.transcriptDays)) * 86_400)
+        let sessionFiles = ["paste-cache", "shell-snapshots"].flatMap { folder in
+            DiskUsage.entries(root + "/" + folder).map { root + "/" + folder + "/" + $0 }
+        }.filter { !Measure.changed($0, since: sessionCutoff) }.sorted()
         candidates.append(Candidate(id: "ai.claude.caches" + key, category: category, title: String(localized: "Claude Code caches"),
-                                    paths: caches.map { root + "/" + $0 } + (isDefault ? [nodeCache] : []),
+                                    paths: caches.map { root + "/" + $0 } + (isDefault ? [nodeCache] : []) + sessionFiles,
                                     safety: .safe, group: group,
                                     note: String(localized: "Caches, shell snapshots and debug logs, rebuilt by Claude Code."),
                                     roots: [root, context.path("Library/Caches")]))
@@ -254,7 +260,7 @@ nonisolated struct AIToolsScanner: CategoryScanner {
         let paths = old.map { dir + "/" + $0 }
         return [Candidate(id: "ai.agentbrowser", category: category,
                           title: String(localized: "Old agent-browser Chrome builds (\(old.count))"), paths: paths,
-                          safety: .safe, method: .remove, detail: old.joined(separator: ", "), group: "agent-browser",
+                          safety: .review, method: .remove, detail: old.joined(separator: ", "), group: "agent-browser",
                           note: String(localized: "Downloaded again by agent-browser install. The newest and the pinned one stay."),
                           blockedBy: AppRef(name: "agent-browser", folders: paths), roots: [dir])]
     }

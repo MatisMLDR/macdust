@@ -164,6 +164,7 @@ final class ScanStore {
                    report.notices.contains(where: DockerScanner.isEngineDown) {
                     waitForDocker()
                 }
+                // Items that lost their Safe mark in this scan are hidden by "Safe only", hence unchecked as well.
                 let known = Set(allItems.map(\.id))
                 selection.formIntersection(known)
                 keepResults()
@@ -174,15 +175,16 @@ final class ScanStore {
     // MARK: Items
 
     /// What the scan found, less what the user ignored or put in a folder to never touch.
+    /// With "Safe only", nothing but the items marked Safe.
     func items(in category: CategoryID) -> [Item] {
         Self.visible(states[category]?.report.items ?? [], ignored: Set(settings.ignoredItems.map(\.id)),
-                     neverTouch: settings.excludedPaths)
+                     neverTouch: settings.excludedPaths, safeOnly: settings.safeOnly)
     }
 
     /// Items less the ignored ones and those whose every path lies in a "Never touch" folder.
-    nonisolated static func visible(_ items: [Item], ignored: Set<String>, neverTouch: [String]) -> [Item] {
+    nonisolated static func visible(_ items: [Item], ignored: Set<String>, neverTouch: [String], safeOnly: Bool = false) -> [Item] {
         items.filter { item in
-            !ignored.contains(item.id)
+            (!safeOnly || item.isSafeToClean) && !ignored.contains(item.id)
                 && (neverTouch.isEmpty || item.finderPaths.isEmpty || !item.finderPaths.allSatisfy { isInside($0, neverTouch) })
         }
     }
@@ -210,9 +212,21 @@ final class ScanStore {
         selection.remove(item.id)
     }
 
+    /// "Safe only" on or off. What it hides is unchecked too: nothing out of sight is ever cleaned.
+    func setSafeOnly(_ on: Bool) {
+        settings.safeOnly = on
+        if on { selection.formIntersection(allItems.map(\.id)) }
+    }
+
+    /// Every item marked Safe that can be cleaned now, on every page.
+    var safeItems: [Item] { allItems.filter { $0.isSafeToClean && canSelect($0) } }
+
     func unignore(_ id: String) { settings.ignoredItems.removeAll { $0.id == id } }
     var allItems: [Item] { CategoryID.allCases.flatMap { items(in: $0) } }
     var actionableItems: [Item] { allItems.filter(\.action.isActionable) }
+
+    /// What the listed items weigh when MacDust cleans none of them (unused apps, libraries): shown for information.
+    func informativeTotal(in category: CategoryID) -> Int64 { items(in: category).reduce(0) { $0 + $1.size } }
 
     static func total(_ items: [Item]) -> Int64 { items.filter(\.action.isActionable).reduce(0) { $0 + $1.size } }
 
@@ -222,6 +236,7 @@ final class ScanStore {
     var visibleCategories: [CategoryID] {
         CategoryID.allCases.filter { id in
             guard let state = states[id] else { return true }
+            if settings.safeOnly, !state.scanning { return !items(in: id).isEmpty }
             return state.scanning || !state.report.items.isEmpty || !state.report.notices.isEmpty
         }
     }
@@ -303,6 +318,13 @@ final class ScanStore {
             if let app = blockingApp(for: item) {
                 session.outcomes[item.id] = CleanOutcome(itemID: item.id, ok: false, freed: 0,
                                                          message: String(localized: "Quit \(app.name) first."))
+                continue
+            }
+            // The review sheet holds the items it opened with: one a later scan judged otherwise is not cleaned as before.
+            if let current = states[item.category]?.report.items.first(where: { $0.id == item.id }),
+               current.action != item.action || current.safety > item.safety {
+                session.outcomes[item.id] = CleanOutcome(itemID: item.id, ok: false, freed: 0,
+                                                         message: String(localized: "It changed since you selected it: check it again."))
                 continue
             }
             if let reason = settingsRefusal(item) {

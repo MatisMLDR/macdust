@@ -28,6 +28,27 @@ nonisolated enum Safety: Int, Codable, Sendable, CaseIterable, Comparable {
     }
 }
 
+/// What a project artifact is, by what deleting it costs: the Projects page sorts by it beside the project.
+nonisolated enum ArtifactFamily: String, Codable, Sendable, CaseIterable {
+    /// node_modules, Pods, vendor, virtual environments: a reinstall, often a download.
+    case dependencies
+    /// build, .build, target, DerivedData…: made again by the next build.
+    case builds
+    /// dist, out, Wrangler's local state: may hold files the user made or shipped.
+    case outputs
+    /// .next, __pycache__, .gradle…: rebuilt on their own.
+    case caches
+
+    var title: String {
+        switch self {
+        case .dependencies: String(localized: "Dependencies")
+        case .builds: String(localized: "Builds")
+        case .outputs: String(localized: "Outputs")
+        case .caches: String(localized: "Caches")
+        }
+    }
+}
+
 /// A command line run without a shell: the tool is resolved by `ToolLocator`.
 nonisolated struct Command: Sendable, Hashable, Codable {
     var tool: String
@@ -79,6 +100,13 @@ nonisolated struct FileID: Sendable, Hashable, Codable {
     let inode: UInt64
 }
 
+/// What tells a file of the user's is still the one the scan saw.
+nonisolated struct FileStamp: Sendable, Hashable, Codable {
+    let id: FileID
+    let length: Int64
+    let modified: Date
+}
+
 /// An app that must be closed before its files are touched.
 nonisolated struct AppRef: Sendable, Hashable, Codable {
     let name: String
@@ -100,6 +128,8 @@ nonisolated struct Item: Identifiable, Sendable, Hashable, Codable {
     var title: String
     var detail: String
     var group: String? = nil
+    /// A second way to sort the items, beside `group`: a project artifact's family.
+    var family: ArtifactFamily? = nil
     /// Bytes freed by the cleanup: hard links shared with other folders are left out.
     var size: Int64
     var lastUsed: Date? = nil
@@ -123,6 +153,12 @@ nonisolated struct Item: Identifiable, Sendable, Hashable, Codable {
     var locations: [String] = []
     /// Data of a removed app: the cleanup is refused if an app with this bundle ID is installed again meanwhile.
     var absentApp: String? = nil
+    /// The user's own files (a duplicate and the copy that stays, a forgotten download): their modification dates at
+    /// scan time. The cleanup is refused if one of them changed or is gone since.
+    var unchanged: [String: FileStamp]? = nil
+
+    /// Shown by "Safe only": rebuilt on its own, and MacDust can clean it.
+    var isSafeToClean: Bool { safety == .safe && action.isActionable }
 
     /// Files and folders the Finder can show for this item.
     var finderPaths: [String] {

@@ -160,7 +160,7 @@ nonisolated struct DockerScanner: CategoryScanner {
             var item = Item(id: "docker.image:\(image.id)", category: category,
                             title: image.references.first ?? String(localized: "Untagged image \(image.shortID)"),
                             detail: detail, group: String(localized: "Images"), size: image.unique, lastUsed: image.created,
-                            safety: image.references.isEmpty ? .safe : .review,
+                            safety: .review,
                             action: runningUsers.isEmpty ? .run([Command("docker", ["image", "rm"] + image.removalArguments)]) : .none,
                             note: notes.joined(separator: " "), badges: badges)
             item.cleanupPhase = 1

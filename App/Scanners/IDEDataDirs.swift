@@ -21,6 +21,14 @@ nonisolated enum IDEDataDirs {
         return version.allSatisfy { $0.isNumber || $0 == "." }
     }
 
+    /// What an IDE rebuilds alone in the cache folder of a version in use: indexes, the embedded browser's cache, the
+    /// build server's. Not `caches`: it holds the IDE's file system records, and when their timestamp changes the IDE
+    /// deletes its Local History (`ChangeListStorageImpl.initStorage`), the changes it recorded in the user's files. The
+    /// other folders hold task contexts, coverage runs and more: they stay.
+    static let rebuiltCaches = ["compile-server", "index", "jcef_cache"]
+
+    static func rebuiltCachePaths(_ folder: String) -> [String] { rebuiltCaches.map { folder + "/" + $0 } }
+
     /// The version part of a data folder name: `AndroidStudio2024.2` → `2024.2`.
     static func version(of name: String) -> String {
         String(name.drop { $0.isLetter })

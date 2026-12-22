@@ -32,10 +32,30 @@ nonisolated enum RunningProcesses {
             guard let info = LibProc.bsdInfo(of: pid), info.uid == uid else { continue }
             let path = LibProc.path(of: pid)
             if !path.isEmpty { found.insert(path) }
-            if let directory = LibProc.workingDirectory(of: pid), directory != "/" { found.insert(directory) }
-            for argument in LibProc.arguments(of: pid) { found.formUnion(absolutePaths(in: argument)) }
+            let arguments = LibProc.arguments(of: pid)
+            for argument in arguments { found.formUnion(absolutePaths(in: argument)) }
+            if let directory = LibProc.workingDirectory(of: pid), directory != "/" {
+                found.insert(directory)
+                let relative = relativePaths(in: arguments, from: directory)
+                found.formUnion(relative)
+                if javaScriptRuntimes.contains((path as NSString).lastPathComponent) {
+                    for folder in [directory] + relative { found.formUnion(servedFolders.map { folder + "/" + $0 }) }
+                }
+            }
         }
         return found.sorted()
+    }
+
+    /// A JavaScript server (`next start`) works in its project folder and serves its build from there without naming it:
+    /// these folders of a project count as in use while a runtime works in it.
+    static let javaScriptRuntimes: Set<String> = ["node", "bun", "deno"]
+    static let servedFolders = [".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".vite", ".angular", ".expo", ".parcel-cache",
+                                ".docusaurus", ".turbo", "storybook-static"]
+
+    /// Arguments that are paths from the working folder (`node .output/server/index.mjs`, `next start apps/web`).
+    static func relativePaths(in arguments: [String], from directory: String) -> [String] {
+        arguments.dropFirst().filter { !$0.hasPrefix("-") && !$0.hasPrefix("/") && !$0.contains(":") && !$0.contains(" ") && $0.contains("/") }
+            .map { ((directory + "/" + $0) as NSString).standardizingPath }
     }
 
     /// `/a/b`, `--flag=/a/b` and class paths `/a.jar:/b.jar` give their absolute paths.

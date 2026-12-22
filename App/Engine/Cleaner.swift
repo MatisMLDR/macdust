@@ -102,8 +102,24 @@ nonisolated enum Cleaner {
         if String(cString: real) != path { return "goes through a symbolic link" }
         // FileManager crosses into a volume mounted inside the tree (a disk image, a network share): never.
         if DiskUsage.mountPoints().contains(where: { $0.hasPrefix(path + "/") }) { return "holds a mounted volume" }
+        if let reason = changedSinceScan(item) { return reason }
         if let missing = item.markers.first(where: { !DiskUsage.exists($0) }) {
             return "\((missing as NSString).lastPathComponent) is gone: no longer a build folder"
+        }
+        return nil
+    }
+
+    /// A file of the user's that changed or disappeared since the scan: a duplicate edited meanwhile is no duplicate
+    /// any more, and a copy may go only while the one that stays is still there.
+    static func changedSinceScan(_ item: Item) -> String? {
+        for (path, stamp) in item.unchanged ?? [:] {
+            let name = (path as NSString).lastPathComponent
+            guard let info = DiskUsage.info(path) else {
+                // A path of the item itself may be gone already: nothing to do for it.
+                if item.finderPaths.contains(path) { continue }
+                return "\(name) is gone since the scan"
+            }
+            if info.isSymlink || FileStamp(id: info.id, length: info.length, modified: info.modified) != stamp { return "\(name) changed since the scan" }
         }
         return nil
     }

@@ -17,6 +17,9 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         var downloads: [String] = []
         /// Sandboxed apps keep caches in their container: read only with Full Disk Access.
         var needsFullDiskAccess = false
+        var safety = Safety.safe
+        /// Said instead of "Rebuilt by the app."
+        var note: String? = nil
     }
 
     /// Cache folder names inside a Chromium profile. Never `Service Worker/ScriptCache` nor `Database`: extensions
@@ -51,7 +54,7 @@ nonisolated struct AppCacheScanner: CategoryScanner {
                 cautious: [("Library/Application Support/Spotify/PersistentCache",
                             String(localized: "Music downloaded for offline listening, and the streaming cache."))]),
             App(name: "Google Chrome", bundleIDs: ["com.google.Chrome"], chromium: ["Library/Application Support/Google/Chrome"],
-                caches: ["Library/Caches/Google/Chrome"]),
+                caches: ["Library/Caches/Google/Chrome", "Library/Application Support/Google/GoogleUpdater/crx_cache"]),
             App(name: "Brave", bundleIDs: ["com.brave.Browser"],
                 chromium: ["Library/Application Support/BraveSoftware/Brave-Browser"], caches: ["Library/Caches/BraveSoftware"]),
             App(name: "Microsoft Edge", bundleIDs: ["com.microsoft.edgemac"],
@@ -104,7 +107,8 @@ nonisolated struct AppCacheScanner: CategoryScanner {
             App(name: "Zoom", bundleIDs: ["us.zoom.xos"], caches: ["Library/Caches/us.zoom.xos"]),
             App(name: "Telegram", bundleIDs: ["ru.keepcoder.Telegram"],
                 caches: ["Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/stable/account-*/postbox/media"],
-                needsFullDiskAccess: true),
+                needsFullDiskAccess: true, safety: .review,
+                note: String(localized: "Photos, videos and files of your chats, downloaded again from Telegram's cloud when you open them. Those of secret chats are not in the cloud: save the ones you want first.")),
             App(name: "WhatsApp", bundleIDs: ["net.whatsapp.WhatsApp"],
                 caches: ["Library/Containers/net.whatsapp.WhatsApp/Data/Library/Caches"], needsFullDiskAccess: true),
             // Chrome profiles that agents drive. No bundle ID: Antigravity's own Electron caches stay found by
@@ -122,15 +126,24 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         for app in apps where !app.needsFullDiskAccess || context.fullDiskAccess {
             // A browser started on one of these profiles (`--user-data-dir=…`, Playwright, an agent) blocks it too.
             let ref = AppRef(name: app.name, bundleIDs: app.bundleIDs, folders: app.chromium.map(context.path))
-            var paths = app.caches.flatMap { expand(context.path($0)) }
-            for profile in app.chromium { paths += Self.chromiumCaches(in: context.path(profile)) }
-            paths = paths.filter(DiskUsage.isDirectory)
-            claimed.formUnion(paths)
+            // `CacheStorage` is not a browser cache but data: what a site or web app saved to work offline.
+            let inProfiles = app.chromium.flatMap { Self.chromiumCaches(in: context.path($0)) }
+            let offline = inProfiles.filter { $0.hasSuffix("/CacheStorage") }
+            let paths = (app.caches.flatMap { expand(context.path($0)) } + inProfiles.filter { !$0.hasSuffix("/CacheStorage") })
+                .filter(DiskUsage.isDirectory)
+            claimed.formUnion(paths + offline)
             candidates.append(Candidate(id: "app:\(app.name)", category: category, title: app.name, paths: paths,
-                                        safety: .safe, detail: String(localized: "\(paths.count) cache folder(s)"),
+                                        safety: app.safety, detail: String(localized: "\(paths.count) cache folder(s)"),
                                         group: String(localized: "Apps"),
-                                        note: String(localized: "Rebuilt by the app. Close it first."), blockedBy: ref,
+                                        note: app.note ?? String(localized: "Rebuilt by the app. Close it first."), blockedBy: ref,
                                         // Profiles outside Library (`~/.gemini/…`) are roots of their own.
+                                        roots: [context.home + "/Library"]
+                                            + app.chromium.map(context.path).filter { !$0.hasPrefix(context.home + "/Library/") }))
+            candidates.append(Candidate(id: "app:\(app.name):offline", category: category,
+                                        title: String(localized: "\(app.name) offline web content"), paths: offline, safety: .review,
+                                        detail: "CacheStorage", group: String(localized: "Apps"),
+                                        note: String(localized: "What sites and web apps saved to work offline. Most download it again when you open them online; what you chose to keep offline in one of them goes too."),
+                                        blockedBy: ref,
                                         roots: [context.home + "/Library"]
                                             + app.chromium.map(context.path).filter { !$0.hasPrefix(context.home + "/Library/") }))
             for (relative, note) in app.cautious {
@@ -159,14 +172,19 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         candidates += adobeMediaCache(context)
         candidates += steam(context)
         candidates += otherGames(context)
+        candidates += gameEngines(context)
+        // Before the updates: a removed app's whole cache folder is one of its leftovers, its updates included.
+        let leftovers = removedAppData(context, claimed: claimed)
+        claimed.formUnion(leftovers.flatMap(\.paths))
+        candidates += leftovers
+        let updates = appUpdates(context, claimed: claimed)
+        claimed.formUnion(updates.flatMap(\.paths))
+        candidates += updates
         if context.fullDiskAccess {
             candidates += sandboxedCaches(context, claimed: claimed)
             candidates += groupContainerCaches(context, claimed: claimed)
             candidates += runawayCaches(context)
         }
-        let leftovers = removedAppData(context, claimed: claimed)
-        claimed.formUnion(leftovers.flatMap(\.paths))
-        candidates += leftovers
         candidates += otherCaches(context, claimed: claimed)
         return ScanReport(items: await Measure.items(candidates))
     }
@@ -226,6 +244,45 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         ]
     }
 
+    /// What Unity and Unreal keep for every project: Unity's package and build cache, Unreal's shared derived data.
+    private func gameEngines(_ context: ScanContext) -> [Candidate] {
+        let unity = context.path("Library/Unity")
+        let unreal = context.path("Library/Application Support/Epic/UnrealEngine/Common")
+        return [
+            Candidate(id: "app.unity.cache", category: category, title: String(localized: "Unity shared cache"), paths: [unity + "/cache"],
+                      safety: .review, group: String(localized: "Apps"),
+                      note: String(localized: "Packages and build data shared by your Unity projects, downloaded or built again when a project opens. Licenses stay."),
+                      blockedBy: AppRef(name: "Unity", processNames: ["Unity", "Unity Hub"], folders: [unity + "/cache"]), roots: [unity]),
+            Candidate(id: "app.unreal.ddc", category: category, title: String(localized: "Unreal derived data"),
+                      paths: [unreal + "/DerivedDataCache"], safety: .review, group: String(localized: "Apps"),
+                      note: String(localized: "Shaders and assets, rebuilt by Unreal: the next opening of the project takes a while."),
+                      blockedBy: AppRef(name: "Unreal Editor", processNames: ["UnrealEditor"], folders: [unreal]), roots: [unreal]),
+        ]
+    }
+
+    /// Updates apps downloaded to install themselves, left once installed: Sparkle's folder in the app's cache, and
+    /// Squirrel's `<bundle ID>.ShipIt`. Unchanged for two days: one just prepared, waiting for the app to quit, stays.
+    private func appUpdates(_ context: ScanContext, claimed: Set<String>) -> [Candidate] {
+        let caches = context.path("Library/Caches")
+        let cutoff = context.now.addingTimeInterval(-2 * 86_400)
+        var paths: [String] = []
+        for name in DiskUsage.entries(caches) where !name.hasPrefix(".") && !name.hasPrefix("com.apple.") {
+            let sparkle = caches + "/" + name + "/org.sparkle-project.Sparkle"
+            if name.hasSuffix(".ShipIt") { paths.append(caches + "/" + name) } else if DiskUsage.isDirectory(caches + "/" + name) { paths.append(sparkle) }
+        }
+        let old = paths.filter { path in
+            DiskUsage.isDirectory(path) && !Measure.changed(path, since: cutoff)
+                && !claimed.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }.sorted()
+        guard !old.isEmpty else { return [] }
+        return [Candidate(id: "app.updates", category: category, title: String(localized: "Downloaded app updates"), paths: old,
+                          safety: .safe, method: .remove, detail: String(localized: "Downloaded updates of \(old.count) app(s)"),
+                          group: String(localized: "Other caches"),
+                          note: String(localized: "Updates your apps downloaded more than two days ago. One that was not installed yet is downloaded again."),
+                          blockedBy: AppRef(name: String(localized: "an app update"), folders: old),
+                          roots: Array(Set(old.map { ($0 as NSString).deletingLastPathComponent })))]
+    }
+
     // MARK: Containers (Full Disk Access)
 
     /// Words in a group container's name that mean it holds secrets (password managers): only its logs are offered.
@@ -271,7 +328,7 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         }
     }
 
-    /// `Data/Library/Caches` of each sandboxed app still installed (Office, messaging apps…), 50 MB or more. Apple's
+    /// `Data/Library/Caches` of each sandboxed app still installed (Office, messaging apps…), 20 MB or more. Apple's
     /// own and libraries of virtual machines or games are left out.
     private func sandboxedCaches(_ context: ScanContext, claimed: Set<String>) -> [Candidate] {
         let root = context.path("Library/Containers")
@@ -284,7 +341,7 @@ nonisolated struct AppCacheScanner: CategoryScanner {
                              paths: DiskUsage.entries(caches).map { caches + "/" + $0 }, safety: .review, method: .remove,
                              detail: DisplayPath.tilde(caches, home: context.home), group: String(localized: "Caches of sandboxed apps"),
                              note: String(localized: "The app's cache folder: the app rebuilds it. Close it first."),
-                             blockedBy: AppRef(name: id, bundleIDs: [id]), roots: [caches], minSize: 50_000_000)
+                             blockedBy: AppRef(name: id, bundleIDs: [id]), roots: [caches], minSize: 20_000_000)
         }
     }
 
@@ -477,8 +534,8 @@ nonisolated struct AppCacheScanner: CategoryScanner {
     private func davinci(_ context: ScanContext) -> [Candidate] {
         let movies = context.path("Movies")
         return [Candidate(id: "app.davinci.cacheclip", category: category, title: String(localized: "DaVinci Resolve render cache"),
-                          paths: [movies + "/CacheClip"], safety: .safe, group: String(localized: "Apps"),
-                          note: String(localized: "Render cache, rebuilt when the timeline plays."),
+                          paths: [movies + "/CacheClip"], safety: .review, group: String(localized: "Apps"),
+                          note: String(localized: "Render cache, rebuilt when the timeline plays. Optimized media are kept there too: Resolve makes them again from the original footage, which takes a while."),
                           blockedBy: AppRef(name: "DaVinci Resolve",
                                             bundleIDs: ["com.blackmagic-design.DaVinciResolve", "com.blackmagic-design.DaVinciResolveLite"]),
                           roots: [movies])]
@@ -496,18 +553,24 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         var candidates: [Candidate] = []
         for name in DiskUsage.entries(caches) where IDEDataDirs.isIDEDataDir(name) {
             let product = String(name.prefix { $0.isLetter })
-            if let ide = inUse[name] {
-                candidates.append(Candidate(id: "app.jetbrains.caches:\(name)", category: category,
-                                            title: String(localized: "\(ide.name) caches"), paths: [caches + "/" + name], safety: .safe,
-                                            group: "JetBrains",
-                                            note: String(localized: "Indexes and caches, rebuilt at the next start: the IDE indexes your projects again."),
-                                            blockedBy: AppRef(name: ide.name, bundleIDs: [ide.bundleID].compactMap { $0 }), roots: [caches]))
-            } else {
+            let folder = caches + "/" + name
+            if known, inUse[name] == nil {
                 candidates.append(Candidate(id: "app.jetbrains.caches:\(name)", category: category,
                                             title: String(localized: "\(product) \(IDEDataDirs.version(of: name)) caches"),
-                                            paths: [caches + "/" + name], safety: .safe, group: known ? oldGroup : "JetBrains",
-                                            note: String(localized: "Indexes and caches, rebuilt at the next start: the IDE indexes your projects again."),
-                                            badges: known ? [oldBadge] : [], roots: [caches]))
+                                            paths: [folder], safety: .caution, group: oldGroup,
+                                            note: String(localized: "Caches of a version that is no longer installed, with its Local History (the changes it recorded in your files). Goes to the Trash."),
+                                            badges: [oldBadge], roots: [caches]))
+            } else {
+                // When an installed IDE does not say which folder it uses, any JetBrains app may use this one.
+                let ide = inUse[name]
+                candidates.append(Candidate(id: "app.jetbrains.caches:\(name)", category: category,
+                                            title: ide.map { String(localized: "\($0.name) caches") }
+                                                ?? String(localized: "\(product) \(IDEDataDirs.version(of: name)) caches"),
+                                            paths: IDEDataDirs.rebuiltCachePaths(folder), safety: .safe, group: "JetBrains",
+                                            note: String(localized: "Indexes, rebuilt at the next start. Local History and the file system records it depends on stay."),
+                                            blockedBy: AppRef(name: ide?.name ?? "JetBrains",
+                                                              bundleIDs: ide.map { [$0.bundleID].compactMap { $0 } } ?? installed.compactMap(\.bundleID)),
+                                            roots: [folder]))
             }
         }
         guard known else { return candidates }
@@ -562,19 +625,33 @@ nonisolated struct AppCacheScanner: CategoryScanner {
     }
 
     /// Editors built on VS Code keep each extension version in its own folder; `extensions.json` lists the ones in use.
-    static let editors: [(folder: String, name: String, bundleIDs: [String])] = [
-        (".vscode", "Visual Studio Code", ["com.microsoft.VSCode"]),
-        (".vscode-insiders", "VS Code Insiders", ["com.microsoft.VSCodeInsiders"]),
-        (".cursor", "Cursor", ["com.todesktop.230313mzl4w4u92"]),
-        (".windsurf", "Windsurf", ["com.exafunction.windsurf"]),
-        (".antigravity", "Antigravity", ["com.google.antigravity"]),
-        (".vscode-oss", "VSCodium", ["com.vscodium"]),
+    /// `support` is the editor's folder in Application Support, where each profile lists its own extensions.
+    static let editors: [(folder: String, name: String, bundleIDs: [String], support: String)] = [
+        (".vscode", "Visual Studio Code", ["com.microsoft.VSCode"], "Code"),
+        (".vscode-insiders", "VS Code Insiders", ["com.microsoft.VSCodeInsiders"], "Code - Insiders"),
+        (".cursor", "Cursor", ["com.todesktop.230313mzl4w4u92"], "Cursor"),
+        (".windsurf", "Windsurf", ["com.exafunction.windsurf"], "Windsurf"),
+        (".antigravity", "Antigravity", ["com.google.antigravity"], "Antigravity"),
+        (".vscode-oss", "VSCodium", ["com.vscodium"], "VSCodium"),
     ]
 
-    /// Extension folders that `extensions.json` does not list, plus those in `.obsolete` (removed, waiting for the
-    /// editor to delete them). nil when the list cannot be read or is empty: nothing can be told apart then.
-    static func leftoverExtensions(folders: [String], extensionsJSON: Data, obsolete: Data?) -> [String]? {
-        guard let list = (try? JSONSerialization.jsonObject(with: extensionsJSON)) as? [[String: Any]], !list.isEmpty else { return nil }
+    /// Extension folders that neither `extensions.json` nor any profile's list names, plus those in `.obsolete` (removed,
+    /// waiting for the editor to delete them) that no profile names. nil when a list cannot be read or the main one is
+    /// empty: nothing can be told apart then.
+    static func leftoverExtensions(folders: [String], extensionsJSON: Data, profiles: [Data] = [], obsolete: Data?) -> [String]? {
+        guard let main = extensionReferences(extensionsJSON), !main.isEmpty else { return nil }
+        var inProfiles: Set<String> = []
+        for profile in profiles {
+            guard let names = extensionReferences(profile) else { return nil }
+            inProfiles.formUnion(names)
+        }
+        let removed = Set((((try? JSONSerialization.jsonObject(with: obsolete ?? Data())) as? [String: Any]) ?? [:]).keys)
+        return folders.filter { !inProfiles.contains($0) && (!main.contains($0) || removed.contains($0)) }.sorted()
+    }
+
+    /// The extension folders a list names; nil when it cannot be read.
+    private static func extensionReferences(_ json: Data) -> Set<String>? {
+        guard let list = (try? JSONSerialization.jsonObject(with: json)) as? [[String: Any]] else { return nil }
         var referenced: Set<String> = []
         for entry in list {
             if let relative = entry["relativeLocation"] as? String { referenced.insert(relative) }
@@ -583,8 +660,7 @@ nonisolated struct AppCacheScanner: CategoryScanner {
                 referenced.insert((path as NSString).lastPathComponent)
             }
         }
-        let removed = Set((((try? JSONSerialization.jsonObject(with: obsolete ?? Data())) as? [String: Any]) ?? [:]).keys)
-        return folders.filter { !referenced.contains($0) || removed.contains($0) }.sorted()
+        return referenced
     }
 
     private func editorExtensions(_ context: ScanContext) -> [Candidate] {
@@ -592,12 +668,15 @@ nonisolated struct AppCacheScanner: CategoryScanner {
             let root = context.path(editor.folder + "/extensions")
             guard let json = FileManager.default.contents(atPath: root + "/extensions.json") else { return nil }
             let folders = Measure.subdirectories(root).map { ($0 as NSString).lastPathComponent }
-            guard let leftovers = Self.leftoverExtensions(folders: folders, extensionsJSON: json,
+            // A profile without a list of its own uses the main one.
+            let profiles = Measure.subdirectories(context.path("Library/Application Support/\(editor.support)/User/profiles"))
+                .map { $0 + "/extensions.json" }.filter(DiskUsage.exists).map { FileManager.default.contents(atPath: $0) ?? Data() }
+            guard let leftovers = Self.leftoverExtensions(folders: folders, extensionsJSON: json, profiles: profiles,
                                                           obsolete: FileManager.default.contents(atPath: root + "/.obsolete")),
                   !leftovers.isEmpty else { return nil }
             return Candidate(id: "app.extensions:\(editor.folder)", category: category,
                              title: String(localized: "Old \(editor.name) extensions (\(leftovers.count))"),
-                             paths: leftovers.map { root + "/" + $0 }, safety: .safe, method: .remove,
+                             paths: leftovers.map { root + "/" + $0 }, safety: .review, method: .remove,
                              detail: leftovers.prefix(3).joined(separator: ", "), group: String(localized: "Editor extensions"),
                              note: String(localized: "Older versions and removed extensions the editor no longer lists. Installed extensions stay."),
                              blockedBy: AppRef(name: editor.name, bundleIDs: editor.bundleIDs), roots: [root])
@@ -697,10 +776,10 @@ nonisolated struct AppCacheScanner: CategoryScanner {
     static let ownedDotCache: Set<String> = {
         let fromPackages = PackageCacheScanner.entries().flatMap(\.paths).map(\.relative).filter { $0.hasPrefix(".cache/") }
             .compactMap { $0.split(separator: "/").dropFirst().first.map(String.init) }
-        return Set(fromPackages).union(["huggingface", "whisper", "lm-studio", "codex-runtimes", "torch", "chrome-devtools-mcp"])
+        return Set(fromPackages).union(["huggingface", "whisper", "lm-studio", "codex-runtimes", "torch", "chrome-devtools-mcp", "deno"])
     }()
 
-    /// Other cache folders over 100 MB in `~/Library/Caches` (Apple's own are left to macOS) and `~/.cache`.
+    /// Other cache folders over 20 MB in `~/Library/Caches` (Apple's own are left to macOS) and `~/.cache`.
     /// A folder that holds a path claimed elsewhere (`Google/Chrome`) is opened: its other subfolders are listed
     /// one by one. Per-version IDE folders (`AndroidStudio2024.2`) belong to their scanners.
     private func otherCaches(_ context: ScanContext, claimed: Set<String>) -> [Candidate] {
@@ -713,14 +792,14 @@ nonisolated struct AppCacheScanner: CategoryScanner {
     }
 
     func sweep(_ root: String, owned: Set<String>, claimed: Set<String>, group: String) -> [Candidate] {
-        func candidate(_ path: String, root: String) -> Candidate {
+        func isBundleLike(_ name: String) -> Bool { name.split(separator: ".").count >= 3 }
+        func candidate(_ path: String, paths: [String]? = nil, root: String) -> Candidate {
             let name = (path as NSString).lastPathComponent
-            let bundleLike = name.split(separator: ".").count >= 3
-            return Candidate(id: "app.cache:\(path)", category: category, title: name, paths: [path], safety: .review,
+            return Candidate(id: "app.cache:\(path)", category: category, title: name, paths: paths ?? [path], safety: .review,
                              detail: DisplayPath.tilde(path), group: group,
                              note: String(localized: "A cache folder: its app rebuilds it. Check the name before deleting."),
-                             blockedBy: bundleLike ? AppRef(name: name, bundleIDs: [name]) : nil, roots: [root],
-                             minSize: 100_000_000)
+                             blockedBy: isBundleLike(name) ? AppRef(name: name, bundleIDs: [name]) : nil, roots: [root],
+                             minSize: 20_000_000)
         }
         func isFree(_ path: String) -> Bool {
             let name = (path as NSString).lastPathComponent
@@ -730,7 +809,13 @@ nonisolated struct AppCacheScanner: CategoryScanner {
         for path in Measure.subdirectories(root) {
             let name = (path as NSString).lastPathComponent
             guard !owned.contains(name), isFree(path) else { continue }
-            if claimed.contains(where: { $0.hasPrefix(path + "/") }) || Self.vendorFolders.contains(name) {
+            let holdsClaimed = claimed.contains { $0.hasPrefix(path + "/") }
+            if holdsClaimed, isBundleLike(name) {
+                // One app's folder, part of it listed elsewhere (its updates): the rest is one item, blocked by that app.
+                let rest = DiskUsage.entries(path).map { path + "/" + $0 }
+                    .filter { entry in !claimed.contains { $0 == entry || $0.hasPrefix(entry + "/") } }
+                if !rest.isEmpty { candidates.append(candidate(path, paths: rest.sorted(), root: path)) }
+            } else if holdsClaimed || Self.vendorFolders.contains(name) {
                 for child in Measure.subdirectories(path) where isFree(child)
                     && !claimed.contains(where: { $0.hasPrefix(child + "/") }) {
                     candidates.append(candidate(child, root: path))

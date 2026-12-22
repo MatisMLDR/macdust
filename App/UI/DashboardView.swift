@@ -50,17 +50,21 @@ struct DashboardView: View {
                 .animation(.easeOut(duration: 0.3), value: store.isScanning)
                 Text("\(actionable.count) items in \(categories.filter { $0.1 > 0 }.count) categories")
                     .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
-                HStack(spacing: 14) {
-                    ForEach(Safety.allCases, id: \.self) { safety in
-                        HStack(spacing: 5) {
+                HStack(alignment: .top, spacing: 18) {
+                    ForEach(store.settings.safeOnly ? [.safe] : Safety.allCases, id: \.self) { safety in
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Image(systemName: safety.symbol).foregroundStyle(safety.color)
-                            Text(Bytes.format(ScanStore.total(actionable.filter { $0.safety == safety }))).monospacedDigit()
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(Bytes.format(ScanStore.total(actionable.filter { $0.safety == safety }))).monospacedDigit()
+                                Text(safety.title).font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
+                            }
                         }
-                        .help("\(safety.title): \(safety.explanation)")
+                        .help(safety.explanation)
                     }
                 }
                 .font(.system(size: 12, weight: .medium))
                 .padding(.top, 6)
+                safeButton.padding(.top, 8)
             }
             .padding(18)
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
@@ -72,14 +76,14 @@ struct DashboardView: View {
                                 IconView(source: Icons.source(for: category), size: 30)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(category.title).font(.system(size: 14, weight: .medium))
-                                    Text("\(store.items(in: category).filter(\.action.isActionable).count) items")
+                                    Text(count(category))
                                         .font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
                                 }
                                 Spacer()
                                 if let state = store.states[category], state.scannedAt != nil {
                                     // Results of the last launch (or of the last scan) stay shown while it runs again.
                                     if state.scanning { ProgressView().controlSize(.small) }
-                                    Text(total > 0 ? Bytes.format(total) : "—")
+                                    Text(weight(category, total: total))
                                         .font(.system(size: 13, weight: .medium)).monospacedDigit()
                                         .foregroundStyle(Theme.secondaryText)
                                 } else {
@@ -102,6 +106,34 @@ struct DashboardView: View {
         .glassPanel()
     }
 
+    /// Checks everything marked Safe on every page; a second click unchecks it. Other checks stay.
+    private var safeButton: some View {
+        let safe = store.safeItems
+        let ids = Set(safe.map(\.id))
+        let all = !ids.isEmpty && ids.isSubset(of: store.selection)
+        return Button {
+            if all { store.selection.subtract(ids) } else { store.selection.formUnion(ids) }
+        } label: {
+            if all { Text("Deselect safe items") } else { Text("Select every safe item · \(Bytes.format(ScanStore.total(safe)))") }
+        }
+        .buttonStyle(GlassButtonStyle(compact: true))
+        .disabled(ids.isEmpty)
+        .help("Only what apps and tools rebuild on their own. You review the list before anything is deleted.")
+    }
+
+    /// What a category weighs, or, when MacDust cleans none of it (unused apps…), what it shows.
+    private func weight(_ category: CategoryID, total: Int64) -> String {
+        if total > 0 { return Bytes.format(total) }
+        let shown = store.informativeTotal(in: category)
+        return shown > 0 ? "(" + Bytes.format(shown) + ")" : "—"
+    }
+
+    private func count(_ category: CategoryID) -> LocalizedStringKey {
+        let items = store.items(in: category)
+        let actionable = items.filter(\.action.isActionable).count
+        return actionable == 0 && !items.isEmpty ? "\(items.count) to check by hand" : "\(actionable) items"
+    }
+
     @ViewBuilder private var bubbles: some View {
         let items = store.visibleCategories.compactMap { category -> Bubble? in
             let total = store.total(in: category)
@@ -112,8 +144,12 @@ struct DashboardView: View {
         }
         if items.isEmpty {
             VStack(spacing: 10) {
-                ProgressView()
-                Text(store.isScanning ? "Analyzing your Mac…" : "Nothing to free.").foregroundStyle(Theme.secondaryText)
+                if store.isScanning {
+                    ProgressView()
+                    Text("Analyzing your Mac…").foregroundStyle(Theme.secondaryText)
+                } else {
+                    NothingHere()
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

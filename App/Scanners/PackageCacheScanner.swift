@@ -113,7 +113,6 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             Entry(id: "electron", title: String(localized: "Electron downloads"),
                   paths: [Place("Library/Caches/electron", ("ELECTRON_CACHE", "")),
                          Place("Library/Caches/electron-builder", ("ELECTRON_BUILDER_CACHE", ""))], safety: .safe, note: rebuilt),
-            Entry(id: "deno", title: "Deno", paths: [Place("Library/Caches/deno", ("DENO_DIR", ""))], safety: .safe, note: rebuilt),
             Entry(id: "vercel-pkg", title: "pkg", paths: [Place(".cache/pkg", ("PKG_CACHE_PATH", ""))], safety: .safe, note: rebuilt),
             Entry(id: "poetry", title: "Poetry", paths: [Place("Library/Caches/pypoetry/cache", ("POETRY_CACHE_DIR", "/cache")),
                                          Place("Library/Caches/pypoetry/artifacts", ("POETRY_CACHE_DIR", "/artifacts"))],
@@ -139,7 +138,7 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             Entry(id: "cabal", title: "Cabal", paths: [Place(".cabal/packages", ("CABAL_DIR", "/packages"))], safety: .safe, note: rebuilt),
             Entry(id: "ghcup", title: "GHCup", paths: [Place(".ghcup/cache", ("GHCUP_INSTALL_BASE_PREFIX", "/.ghcup/cache"))], safety: .safe, note: rebuilt),
             Entry(id: "terraform", title: String(localized: "Terraform plugins"), paths: [Place(".terraform.d/plugin-cache", ("TF_PLUGIN_CACHE_DIR", ""))],
-                  safety: .safe, note: String(localized: "Providers downloaded again by terraform init.")),
+                  safety: .review, note: String(localized: "Projects link to the providers in this folder: run terraform init in them again afterwards.")),
             // Expo's global caches: Expo Go builds, APKs, simulator apps, templates. `state.json` (the session) stays.
             Entry(id: "expo", title: String(localized: "Expo caches"),
                   paths: ["expo-go", "android-apk-cache", "ios-simulator-app-cache", "native-modules-cache", "schema-cache",
@@ -204,6 +203,7 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
         candidates += cocoaPodsRepos(context)
         candidates += conda(context)
         candidates += dartServer(context)
+        candidates += deno(context)
         var items = await Measure.items(candidates)
         items += await homebrew(context)
         items += await nix()
@@ -326,7 +326,7 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
             let method: Candidate.Method = FileManager.default.isExecutableFile(atPath: conda)
                 ? .commands([Command(conda, ["clean", "--all", "--yes"])]) : .none
             return Candidate(id: "pkg.conda:\(base)", category: category, title: String(localized: "conda packages"),
-                             paths: [base + "/pkgs"], safety: .safe, method: method,
+                             paths: [base + "/pkgs"], safety: .review, method: method,
                              detail: DisplayPath.tilde(base + "/pkgs", home: context.home), group: "conda",
                              note: String(localized: "Packages kept after installing them. conda clean leaves the ones your environments use."),
                              roots: [base])
@@ -348,6 +348,24 @@ nonisolated struct PackageCacheScanner: CategoryScanner {
                           paths: DiskUsage.entries(root).map { root + "/" + $0 }, safety: .safe, detail: "~/.dartServer",
                           note: String(localized: "Rebuilt by the Dart analysis server when an editor opens a project."),
                           roots: [root])]
+    }
+
+    /// What Deno downloads and compiles, by name: `DENO_DIR` also holds `location_data` (the `localStorage` and
+    /// `Deno.openKv()` databases of the user's scripts) and the REPL's history, which stay. So does any other name.
+    static let denoCaches: Set<String> = ["deps", "remote", "npm", "gen", "registries"]
+
+    static func isDenoCache(_ name: String) -> Bool {
+        denoCaches.contains(name) || name.range(of: #"^[a-z_]+_cache_v\d+(-shm|-wal)?$"#, options: .regularExpression) != nil
+    }
+
+    private func deno(_ context: ScanContext) -> [Candidate] {
+        let root = Place("Library/Caches/deno", ("DENO_DIR", "")).path(context)
+        guard !Self.isUnsafeCacheFolder(root, home: context.home) else { return [] }
+        return [Candidate(id: "pkg.deno", category: category, title: "Deno",
+                          paths: DiskUsage.entries(root).filter(Self.isDenoCache).sorted().map { root + "/" + $0 }, safety: .safe,
+                          method: .remove, detail: DisplayPath.tilde(root, home: context.home),
+                          note: String(localized: "Modules downloaded again when a script needs them. The databases of your scripts (localStorage, Deno KV) stay."),
+                          blockedBy: AppRef(name: "Deno", processNames: ["deno"], folders: [root]), roots: [root])]
     }
 
     private func homebrew(_ context: ScanContext) async -> [Item] {

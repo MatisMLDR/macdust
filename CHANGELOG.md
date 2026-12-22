@@ -4,6 +4,24 @@ All notable changes to MacDust are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+- "Safe only": a switch at the top of the window lists, counts and selects only what apps and tools rebuild on their own, on every page. What it hides is unchecked, so nothing out of sight is cleaned. The overview gets a button that checks every safe item at once
+- Large files (with Full Disk Access): downloads forgotten for a month (100 MB and more), exact duplicates in Downloads, big files in your other folders, and the libraries your apps manage (Photos, Messages, Mail, iCloud Drive, Podcasts, Music, Apple TV, Final Cut Pro, iMovie, GarageBand and Logic sounds) with where to shrink them. Only Downloads can be cleaned, always to the Trash; a file changed since the scan is left alone, and so is the last copy of a duplicate
+- Applications: apps not opened for six months, and the biggest ones. Shown only: you remove them in the Finder
+- App caches: updates your apps already installed, Unity's shared cache, Unreal's derived data, and smaller caches (20 MB and more, instead of 50 or 100 MB)
+- Projects: filter by type (dependencies, builds, outputs, caches), and a build folder holding archives, IPAs or DMGs goes to the Trash. A folder with an ordinary name (`build`, `bin`, `target`…) is safe only when Git ignores it or when a build tool left its mark in it
+- Safer: everything marked safe was checked again, and what could hold your data no longer is
+  - JetBrains IDEs and Android Studio: only the indexes go, so Local History stays; the caches of an old version go to the Trash
+  - Projects: a `.godot` folder with export passwords, a `.dart_tool` with databases, a Unity `Temp` with an unsaved scene and a `.terragrunt-cache` with a local state are left alone; an Android build holding a release or its `mapping.txt` goes to the Trash; CMake build folders are marked review
+  - Homebrew's cleanup no longer uninstalls formulae nothing depends on: they only go with their own item
+  - Volta's downloads keep the file that names each Node's npm: Volta failed without it
+  - Editor extensions installed in another VS Code profile are no longer called old
+  - What sites and web apps saved to work offline is an item of its own, marked review
+  - Deno's cache keeps the databases of your scripts, wherever it was moved; emulator snapshots you saved go to the Trash; Claude Code's shell snapshots and pasted texts go only once old
+  - Telegram media, DaVinci Resolve's render cache, conda packages, Terraform's plugin cache, untagged Docker images, Android sources, LM Studio runtimes and unavailable simulators are marked review
+  - A build folder waits while a Node, Bun or Deno server works in its project; simulator caches while any simulator runs; DerivedData while something runs from it; Unity and Unreal folders while the editor is open
+- Files that are only in iCloud are never downloaded by a scan
+- Each item says what its safety mark means; items MacDust only shows have an eye instead of a mark
+
 ## [1.2.0]
 
 - Ignore an item to stop seeing it (Settings lists ignored items, with "Show Again"). Items inside a "Never touch" folder are no longer listed either, and neither is ever cleaned
