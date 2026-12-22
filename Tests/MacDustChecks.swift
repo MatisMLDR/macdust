@@ -1421,6 +1421,22 @@ struct MacDustChecks {
         write(dev + "/deep/build/z/App.ipa")
         check(ProjectArtifactScanner.shippedFiles(dev + "/deep/build", limit: 5) == ["z/App.ipa"], "shallow folders are read first")
 
+        // A repository's own config names a command for Git to run: a scan never runs it.
+        if let git = ToolLocator.usableGit() {
+            let hostile = dev + "/hostile", proof = home + "/executed"
+            write(hostile + "/package.json")
+            write(hostile + "/node_modules/a", bytes: 1_100_000)
+            _ = await Shell.run(git, ["init", "-q", hostile])
+            _ = await Shell.run(git, ["-C", hostile, "add", "package.json"])
+            _ = await Shell.run(git, ["-C", hostile, "config", "core.fsmonitor", "touch '\(proof)'; false"])
+            _ = await Shell.run(git, ["-C", hostile, "ls-files"])
+            check(DiskUsage.exists(proof), "the trap works on a plain Git command")
+            try? FileManager.default.removeItem(atPath: proof)
+            let artifact = [(path: hostile + "/node_modules", project: hostile)]
+            let tracked = await ProjectArtifactScanner.gitTracked(artifact), ignored = await ProjectArtifactScanner.gitIgnored(artifact)
+            check(tracked.isEmpty && ignored.isEmpty && !DiskUsage.exists(proof), "a scan runs no command of the project's")
+        }
+
         // Servers name their build from the project folder, or not at all.
         check(RunningProcesses.relativePaths(in: ["node", ".output/server/index.mjs", "--port=1", "/abs/x", "https://a/b"], from: "/w/site")
               == ["/w/site/.output/server/index.mjs"], "relative arguments")

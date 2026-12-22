@@ -184,6 +184,14 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return false
     }
 
+    /// Every question to Git goes through here. A project someone else made (a zip, a shared folder) carries its own
+    /// `.git/config`, whose `core.fsmonitor` is a command Git runs to read the index: a scan must never run it. No hook
+    /// and no write to the index either.
+    static func askGit(_ git: String, in project: String, _ arguments: [String]) async -> ShellResult {
+        await Shell.run(git, ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false",
+                              "--no-optional-locks", "-C", project] + arguments, timeout: 60)
+    }
+
     /// Artifacts in which Git tracks at least one file: one `git ls-files` per project. When Git cannot answer, the
     /// project's artifacts are `.unknown`.
     static func gitTracked(_ artifacts: [(path: String, project: String)]) async -> [String: Protection] {
@@ -197,7 +205,7 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return await perProject(byProject) { project, artifacts in
             var result: [String: Protection] = [:]
             let relatives = artifacts.map { $0.path.hasPrefix(project + "/") ? String($0.path.dropFirst(project.count + 1)) : $0.path }
-            let listed = await Shell.run(git, ["-C", project, "ls-files", "-z", "--"] + relatives, timeout: 60)
+            let listed = await askGit(git, in: project, ["ls-files", "-z", "--"] + relatives)
             guard listed.ok else {
                 for artifact in artifacts { result[artifact.path] = .unknown }
                 return result
@@ -250,8 +258,7 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         let byProject = Dictionary(grouping: artifacts.filter { isInGitRepository($0.project) }, by: \.project)
         guard !byProject.isEmpty, let git = ToolLocator.usableGit() else { return [] }
         return Set(await perProject(byProject) { project, artifacts -> [String: Bool] in
-            let listed = await Shell.run(git, ["-c", "core.quotePath=false", "-C", project, "check-ignore", "--"] + artifacts.map(\.path),
-                                         timeout: 60)
+            let listed = await askGit(git, in: project, ["check-ignore", "--"] + artifacts.map(\.path))
             let ignored = Set(listed.stdout.split(separator: "\n").map(String.init))
             return Dictionary(artifacts.filter { ignored.contains($0.path) }.map { ($0.path, true) }, uniquingKeysWith: { a, _ in a })
         }.keys)
