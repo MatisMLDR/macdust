@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiable, Hashable {
-    case xcode, simulators, android, docker, packages, toolchains, projects, apps, aiTools, aiModels, files, largeFiles, applications, system
+    case xcode, simulators, android, docker, packages, toolchains, projects, apps, aiTools, aiModels, files, largeFiles, applications, temporary, system
 
     var id: String { rawValue }
 
@@ -20,6 +20,7 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .files: String(localized: "Installers & backups")
         case .largeFiles: String(localized: "Large files")
         case .applications: String(localized: "Applications")
+        case .temporary: String(localized: "Temporary files")
         case .system: String(localized: "System")
         }
     }
@@ -39,6 +40,7 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .files: "externaldrive"
         case .largeFiles: "doc.on.doc"
         case .applications: "square.grid.3x3"
+        case .temporary: "hourglass"
         case .system: "trash"
         }
     }
@@ -58,6 +60,7 @@ nonisolated enum CategoryID: String, CaseIterable, Codable, Sendable, Identifiab
         case .files: String(localized: "Installers and unfinished downloads, macOS installers, iPhone and iPad backups, device software and opened Mail attachments.")
         case .largeFiles: String(localized: "Downloads you forgot, exact duplicates, big files in your folders and the libraries your apps manage.")
         case .applications: String(localized: "Apps you have not opened for months, and the biggest ones.")
+        case .temporary: String(localized: "What a restart frees by itself: swap and temporary files.")
         case .system: String(localized: "Trash, logs and crash reports.")
         }
     }

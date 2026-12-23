@@ -131,6 +131,13 @@ nonisolated enum ArtifactRules {
         return rules
     }()
 
+    /// Matched by what the folder holds (`BuildSignature`), not by its name.
+    static let xcodeBuild = ArtifactRule(name: "DerivedData", kind: String(localized: "Xcode build"), family: .builds, markers: [],
+                                         inner: "info.plist", note: String(localized: "Rebuilt by the next build."))
+    static let unityExport = ArtifactRule(name: "Unity-iPhone", kind: String(localized: "Unity's Xcode project"), family: .builds, markers: [],
+                                          inner: BuildSignature.unityProject,
+                                          note: String(localized: "Written again by Unity's next iOS build. Changes made in Xcode are only here. Goes to the Trash."))
+
     static let byName: [String: ArtifactRule] = Dictionary(all.filter { !$0.isPrefix }.map { ($0.name, $0) },
                                                            uniquingKeysWith: { a, _ in a })
     static let prefixRules = all.filter(\.isPrefix)

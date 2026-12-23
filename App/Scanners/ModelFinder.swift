@@ -21,7 +21,7 @@ nonisolated enum ModelFinder {
         let path: String
         let kind: Kind
         /// Set when the folder also holds files that are not a model's, or sits right in the home folder:
-        /// only these weight files go. Empty: the whole path goes.
+        /// only these weights go (files, and the parts of a pipeline). Empty: the whole path goes.
         var weights: [String] = []
         /// The Git working tree it sits in.
         var gitProject: String? = nil
@@ -45,6 +45,8 @@ nonisolated enum ModelFinder {
     static let weightExtensions = fileExtensions.union(["bin", "npz", "h5", "msgpack", "mlx", "tflite", "onnx_data", "ggml"])
     static let configFiles: Set<String> = ["config.json", "params.json", "adapter_config.json", "model_index.json",
                                            "model.safetensors.index.json", "pytorch_model.bin.index.json"]
+    /// Name a pipeline: one model saved part by part (`transformer`, `text_encoder`, `vae`…), useless when one is missing.
+    static let pipelineFiles: Set<String> = ["model_index.json", "mflux_model.json"]
     /// A folder holding one of these is a project: never taken as a model folder.
     static let projectMarkers: Set<String> = ["package.json", "Package.swift", "Cargo.toml", "go.mod", "pyproject.toml",
                                               "setup.py", "Gemfile", "build.gradle", "build.gradle.kts", "pom.xml",
@@ -116,15 +118,18 @@ nonisolated enum ModelFinder {
     }
 
     /// What kind of model a folder is, and the weight files to take when the folder cannot go whole.
-    /// nil: not a model folder, or one that holds other files and no weights of its own (diffusers' parts are found
-    /// one by one further down).
+    /// A pipeline's parts go together: without its text encoder, a transformer runs nothing.
+    /// nil: not a model folder, or one that holds other files and no weights of its own.
     static func modelFolder(_ dir: String, entries: [String], home: String) -> (kind: Kind, weights: [String])? {
         guard let kind = kind(of: dir, entries: entries) else { return nil }
         let parent = (dir as NSString).deletingLastPathComponent
         if parent != home, holdsOnlyModel(dir) { return (kind, []) }
         let weights = entries.filter(isWeight).map { dir + "/" + $0 }
             .filter { DiskUsage.info($0).map { !$0.isDirectory && !$0.isSymlink } ?? false }
-        return weights.isEmpty ? nil : (kind, weights.sorted())
+        let parts = isPipeline(dir, names: Set(entries)) ? entries.map { dir + "/" + $0 }.filter { part in
+            DiskUsage.isDirectory(part) && DiskUsage.entries(part).contains(where: isWeight) && holdsOnlyModel(part, depth: 1)
+        } : []
+        return weights.isEmpty && parts.isEmpty ? nil : (kind, (weights + parts).sorted())
     }
 
     static func kind(of dir: String, entries: [String]) -> Kind? {
@@ -132,9 +137,20 @@ nonisolated enum ModelFinder {
         if names.contains(".git") { return isHuggingFaceClone(dir) ? .huggingFaceClone : nil }
         if !names.isDisjoint(with: projectMarkers) { return nil }
         if names.contains(".cache"), DiskUsage.isDirectory(dir + "/.cache/huggingface/download") { return .huggingFaceDownload }
-        if names.contains("model_index.json") { return .folder }
+        if isPipeline(dir, names: names) { return .folder }
         guard !names.isDisjoint(with: configFiles) else { return nil }
         return entries.contains(where: isWeight) ? .folder : nil
+    }
+
+    /// A pipeline by its index file, or by its parts: `text_encoder` and `transformer` or `unet`, each a config beside its
+    /// weights. ComfyUI's `models/` sorts single files of many models in folders of such names: it is not one.
+    static func isPipeline(_ dir: String, names: Set<String>) -> Bool {
+        if !names.isDisjoint(with: pipelineFiles) { return true }
+        guard names.contains("text_encoder"), let core = ["transformer", "unet"].first(where: names.contains) else { return false }
+        return ["text_encoder", core].allSatisfy { part in
+            let entries = DiskUsage.entries(dir + "/" + part)
+            return !configFiles.isDisjoint(with: entries) && entries.contains(where: isWeight)
+        }
     }
 
     /// A clone whose remote is on Hugging Face (`huggingface.co`, `hf.co`).

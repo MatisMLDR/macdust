@@ -72,14 +72,67 @@ nonisolated struct AIToolsScanner: CategoryScanner {
                                         note: String(localized: "Old conversations: claude --resume can no longer reopen them. Memory files stay. Goes to the Trash."),
                                         roots: [project]))
         }
+        let finished = Self.finishedJobs(root + "/jobs", now: context.now)
+        for job in finished {
+            candidates.append(Candidate(id: "ai.claude.job:\(job.folder)", category: category, title: job.name, paths: [job.files],
+                                        safety: .caution,
+                                        detail: String(localized: "Task finished \(Dates.daysSince(job.ended, now: context.now)) days ago"),
+                                        group: Self.label(String(localized: "Claude Code finished tasks"), root: root,
+                                                          defaultRoot: context.path(".claude"), home: context.home),
+                                        note: String(localized: "What Claude Code left in the working folder of this background task: copies of projects, builds, captures… Its conversation stays. Move out what you want to keep. Goes to the Trash."),
+                                        blockedBy: AppRef(name: job.name, folders: [job.folder]), roots: [job.folder],
+                                        markers: [job.state], lastUsed: job.ended, unchanged: [job.state: job.stamp]))
+        }
         for folder in ["jobs", "plugins", "security", "file-history", "backups"] {
+            // The files of finished tasks are items of their own: the rest of `jobs` is counted without them.
+            let offered = folder == "jobs" ? Set(finished.map(\.files)) : []
+            let paths = offered.isEmpty ? [root + "/" + folder] : DiskUsage.entries(root + "/jobs").sorted().map { root + "/jobs/" + $0 }
+                .flatMap { job in offered.contains(job + "/tmp") ? DiskUsage.entries(job).filter { $0 != "tmp" }.sorted().map { job + "/" + $0 } : [job] }
             candidates.append(Candidate(id: "ai.claude.info:\(folder)" + key, category: category,
                                         title: DisplayPath.tilde(root, home: context.home) + "/\(folder)",
-                                        paths: [root + "/" + folder], safety: .review, method: .none, group: group,
+                                        paths: paths, safety: .review, method: .none,
+                                        detail: DisplayPath.tilde(root + "/" + folder, home: context.home), group: group,
                                         note: String(localized: "Claude Code's own data: MacDust leaves it alone."),
                                         minSize: 50_000_000))
         }
         return candidates
+    }
+
+    // MARK: Background tasks
+
+    /// A background task of Claude Code that ended: `jobs/<id>`, its `state.json`, and the working files in `tmp`.
+    struct FinishedJob: Sendable {
+        let folder: String
+        let name: String
+        let ended: Date
+        let stamp: FileStamp
+        var files: String { folder + "/tmp" }
+        var state: String { folder + "/state.json" }
+    }
+
+    /// States a task does not leave on its own. Any other (or one this version does not know) keeps its files.
+    static let endedStates: Set<String> = ["done", "failed"]
+    static let finishedJobDays = 7
+
+    /// Tasks ended for a week, with nothing changed since in their files, not pinned, and with no work left in flight.
+    static func finishedJobs(_ jobs: String, now: Date) -> [FinishedJob] {
+        let cutoff = now.addingTimeInterval(-Double(finishedJobDays) * 86_400)
+        let pins = DiskUsage.exists(jobs + "/pins.json") ? (try? String(contentsOfFile: jobs + "/pins.json", encoding: .utf8)) : ""
+        guard let pins else { return [] }
+        return Measure.subdirectories(jobs).sorted().compactMap { folder in
+            let id = (folder as NSString).lastPathComponent
+            let state = folder + "/state.json"
+            guard !pins.contains(id), DiskUsage.isDirectory(folder + "/tmp"), let info = DiskUsage.info(state), !info.isDirectory, !info.isSymlink,
+                  info.modified < cutoff, let data = FileManager.default.contents(atPath: state),
+                  let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let ended = json["state"] as? String, endedStates.contains(ended) else { return nil }
+            let inFlight = json["inFlight"] as? [String: Any] ?? [:]
+            guard ["tasks", "queued"].allSatisfy({ (inFlight[$0] as? Int ?? 0) == 0 }), !Measure.changed(folder + "/tmp", since: cutoff)
+            else { return nil }
+            let name = (json["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
+            return FinishedJob(folder: folder, name: name, ended: info.modified,
+                               stamp: FileStamp(id: info.id, length: info.length, modified: info.modified))
+        }
     }
 
     /// `-Users-me-Developer-Mixette` → `Developer/Mixette` (dashes are ambiguous: best effort for display).

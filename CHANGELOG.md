@@ -2,7 +2,22 @@
 
 All notable changes to MacDust are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0]
+
+- Fixed, and the reason to update from 1.3.0: an iOS runtime your simulators use could be offered as safe. `simctl` can list one runtime image twice, once as unusable, and that second entry points to the image in use. Such an image is now listed once, as in use
+- Safer: a folder named `build`, `out`, `target`… that Git ignores is no longer safe for that reason alone, as it may hold your own pictures or films. Without a build tool's mark in it, it is marked "Check" and goes to the Trash
+- Xcode and Simulators are sorted into sections, under three answers: "You can delete", "Up to you" and "Better keep". Each section says in one sentence what it is and what happens without it, shows its size, and opens on a click. One checkbox takes a whole section, except what is better kept. Each section is one bubble, with its answer on it
+- Xcode: builds of deleted projects are apart from those of your projects, and the latest archive of each app is apart from the older ones. Archives are named after their file when the scheme says nothing (`Unity-iPhone`), with their build number
+- Simulators: system versions in use are apart from those no simulator uses
+- Temporary files: a new page shows what a restart frees by itself, with its size: the swap on disk, the files of macOS and your apps in the temporary folders, and deleted files a running app still holds open. Shown only: MacDust deletes none of it. The overview gives the total
+- One list for everything you check: a bubble at the bottom of the icon column shows, on every page, how many items are checked and their size. It opens the review sheet, and so does "Review and clean…", now with what is checked on all pages instead of the current one
+- The review sheet lists Caution items first, then a section per page, with a checkbox to take or leave a whole section. Each item says whether it is deleted for good, moved to the Trash or cleaned by a command
+- Projects: Xcode build folders are found whatever their name (`xcodebuild -derivedDataPath Builds/DerivedData-iOS`), by what they hold, and so is the Xcode project Unity writes for iOS, which goes to the Trash. What else sits beside them (store pictures, films, archives) is never offered
+- Large files: folders of 1 GB and more that Git does not keep in your projects (recordings, source pictures, renders) are shown, as they may be your only copy. Shown only: MacDust deletes none of them
+- AI tools: the working files of Claude Code's background tasks finished for a week go to the Trash. A task that is pinned, resumed or still at work keeps them
+- AI models: a model saved part by part (`transformer`, `text_encoder`, `vae`) is one item: deleting one part broke it
+- Fixed: one Python script beside big files was enough to hide them from the Large files page
+- Fixed: an item checked before a new analysis stayed checked when that analysis found it can no longer be cleaned
 
 ## [1.3.0]
 

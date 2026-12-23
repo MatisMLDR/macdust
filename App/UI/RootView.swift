@@ -39,12 +39,14 @@ struct RootView: View {
     @State private var window: CGRect?
     /// The window buttons' centre, from the window's top (`WindowConfigurator` measures it).
     @State private var buttonsCentre: CGFloat = 26
+    /// The review sheet, open on what is checked on every page.
+    @State private var reviewing: ConfirmRequest?
     /// The header's band: centred on the window buttons.
     private var titleBar: CGFloat { buttonsCentre * 2 }
 
     var body: some View {
         HStack(spacing: 0) {
-            Rail(route: $route, top: titleBar)
+            Rail(route: $route, top: titleBar, review: review)
             VStack(spacing: 0) {
                 header.zIndex(1)  // above the bubble map's glow
                 content
@@ -67,18 +69,22 @@ struct RootView: View {
         }
         .background(WindowConfigurator { buttonsCentre = $0 })
         .preferredColorScheme(.dark)
+        .sheet(item: $reviewing) { ConfirmSheet(items: $0.items) }
         .task {
             if store.needsLaunchScan { store.scanAll() }
         }
     }
 
+    private func review() { reviewing = ConfirmRequest(items: store.selectedItems) }
+
     @ViewBuilder private var content: some View {
         switch route {
-        case .dashboard: DashboardView(route: $route)
+        case .dashboard: DashboardView(route: $route, review: review)
         case .running: ResourcesView()
         case .history: HistoryView()
         // `MACDUST_FOCUS=<item id>` focuses that item on its page (screenshots).
-        case .category(let category): CategoryView(category: category, focus: ProcessInfo.processInfo.environment["MACDUST_FOCUS"])
+        case .category(let category):
+            CategoryView(category: category, focus: ProcessInfo.processInfo.environment["MACDUST_FOCUS"], review: review)
         }
     }
 
@@ -140,8 +146,10 @@ private struct Rail: View {
     @Binding var route: Route
     /// The header's height: the first button starts 10 pt below it, level with the page's first panel.
     let top: CGFloat
+    let review: () -> Void
 
     var body: some View {
+        let selected = store.selectedItems
         VStack(spacing: 6) {
             Spacer().frame(height: top + 4)  // plus the stack's 6 pt spacing
             RailButton(symbol: "square.grid.2x2", title: String(localized: "Overview"), isSelected: route == .dashboard) {
@@ -167,6 +175,11 @@ private struct Rail: View {
                 .frame(maxWidth: .infinity)  // the scroll view's clip is the rail's edges, not the buttons'
             }
             Spacer(minLength: 6)
+            if !selected.isEmpty {
+                SelectionBubble(count: selected.count, size: ScanStore.total(selected), action: review)
+                    .padding(.bottom, 4)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
             RailButton(symbol: "clock.arrow.circlepath", title: String(localized: "History"), isSelected: route == .history) {
                 route = .history
             }
@@ -182,6 +195,69 @@ private struct Rail: View {
         .padding(.bottom, 12)
         .frame(width: 76)
         .background(Color.black.opacity(0.12))
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: selected.isEmpty)
+    }
+}
+
+/// What is checked, on every page: a drop in the selection's orange, with the number of items and their size. It is there
+/// as soon as something is checked, bounces when more is, and opens the review sheet.
+private struct SelectionBubble: View {
+    @Environment(ScanStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let count: Int
+    let size: Int64
+    let action: () -> Void
+    /// Counts the times something was checked: each one plays the bounce.
+    @State private var additions = 0
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Text(count, format: .number)
+                    .font(.system(size: count < 1000 ? 17 : 13, weight: .bold)).monospacedDigit()
+                    .contentTransition(.numericText())
+                    .frame(width: 48, height: 48)
+                    .background { drop }
+                    .keyframeAnimator(initialValue: 1.0, trigger: additions) { content, scale in
+                        content.scaleEffect(scale)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            SpringKeyframe(1.18, duration: 0.14, spring: .snappy)
+                            SpringKeyframe(1, duration: 0.45, spring: .bouncy(extraBounce: 0.2))
+                        }
+                    }
+                    .scaleEffect(hovering ? 1.05 : 1)
+                Text(Bytes.format(size)).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
+            }
+            .frame(width: 70)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(store.cleanup?.finished == false)
+        .onHover { hovering = $0 }
+        .animation(.spring(duration: 0.3, bounce: 0.4), value: hovering)
+        .animation(.easeOut(duration: 0.25), value: count)
+        .onChange(of: count) { old, new in if new > old, !reduceMotion { additions += 1 } }
+        .help("Everything you checked, on every page: review and clean it (⌘↩)")
+        .accessibilityLabel(Text("Review and clean…"))
+        .accessibilityValue(Text(verbatim: String(localized: "\(count) selected") + ", " + Bytes.format(size)))
+    }
+
+    /// Lit from above like the bubbles of the maps: a sheen at the top, a thin bright rim, an orange glow.
+    private var drop: some View {
+        Circle().fill(Theme.accent)
+            .overlay {
+                Circle().fill(LinearGradient(colors: [.white.opacity(0.38), .clear], startPoint: .top, endPoint: .center)).padding(2)
+            }
+            .overlay {
+                Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
+            .shadow(color: Theme.orange.opacity(hovering ? 0.6 : 0.4), radius: 10, y: 3)
     }
 }
 

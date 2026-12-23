@@ -1,6 +1,26 @@
 import SwiftUI
 
+/// What the review sheet opens on: the items checked at that moment.
+struct ConfirmRequest: Identifiable {
+    let items: [Item]
+    var id: String { items.map(\.id).joined(separator: "|") }
+}
+
+/// The main button of the pages. Whatever the page, it reviews what is checked on all of them, like the rail's bubble.
+struct ReviewButton: View {
+    @Environment(ScanStore.self) private var store
+    let action: () -> Void
+
+    var body: some View {
+        Button("Review and clean…", action: action)
+            .buttonStyle(AccentButtonStyle())
+            .disabled(store.selectedItems.isEmpty || store.cleanup?.finished == false)
+            .help("Everything you checked, on every page: review and clean it (⌘↩)")
+    }
+}
+
 /// Lists exactly what will run and what will be deleted, then follows the cleanup.
+/// Caution items come first, then a section per page (`ReviewList`); a section's checkbox takes or leaves all of it.
 /// Every item keeps its checkbox: unchecking one here unchecks it on its page too, and it stays listed (dimmed) so it
 /// can be checked again. Only the checked ones are cleaned.
 struct ConfirmSheet: View {
@@ -12,9 +32,6 @@ struct ConfirmSheet: View {
     @State private var started = false
 
     private var chosen: [Item] { items.filter { store.selection.contains($0.id) } }
-    private var commands: [Item] { items.filter { if case .run = $0.action { true } else { false } } }
-    private var removals: [Item] { items.filter { if case .remove = $0.action { true } else { false } } }
-    private var trashed: [Item] { items.filter { if case .trash = $0.action { true } else { false } } }
     private var cautious: [Item] { chosen.filter { $0.safety == .caution } }
     private var blockingApps: [AppRef] {
         var seen: [AppRef] = []
@@ -42,7 +59,8 @@ struct ConfirmSheet: View {
     }
 
     private var confirmation: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let list = ReviewList(items)
+        return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Clean \(chosen.count) item(s)").font(.system(size: 22, weight: .bold))
                 if chosen.isEmpty {
@@ -68,25 +86,15 @@ struct ConfirmSheet: View {
                             }
                         }
                     }
-                    if !commands.isEmpty {
-                        section("Commands run", symbol: "terminal") {
-                            ForEach(commands) { item in
-                                row(item) {
-                                    if case .run(let list) = item.action {
-                                        ForEach(list, id: \.self) { command in
-                                            Text("$ " + command.display).font(.system(size: 11, design: .monospaced))
-                                                .foregroundStyle(Theme.secondaryText).textSelection(.enabled)
-                                        }
-                                    }
-                                }
+                    if !list.caution.isEmpty {
+                        section(list.caution) {
+                            Label { Text("Caution: may hold data that cannot be rebuilt") } icon: {
+                                Image(systemName: Safety.caution.symbol).foregroundStyle(Safety.caution.color)
                             }
-                        }
+                        } row: { item in row(item, page: item.category.title) }
                     }
-                    if !removals.isEmpty {
-                        section("Deleted for good", symbol: "xmark.bin") { ForEach(removals) { item in row(item) { paths(item) } } }
-                    }
-                    if !trashed.isEmpty {
-                        section("Moved to the Trash", symbol: "trash") { ForEach(trashed) { item in row(item) { paths(item) } } }
+                    ForEach(list.pages) { page in
+                        section(page.items) { Label(page.category.title, systemImage: page.category.symbol) } row: { item in row(item) }
                     }
                 }
             }
@@ -137,7 +145,34 @@ struct ConfirmSheet: View {
         .glassPanel(cornerRadius: 16)
     }
 
-    private func row<Extra: View>(_ item: Item, @ViewBuilder extra: () -> Extra) -> some View {
+    /// Items under a header whose checkbox takes or leaves all of them, with the size of the checked ones.
+    private func section<Title: View, Row: View>(_ members: [Item], @ViewBuilder title: () -> Title,
+                                                 @ViewBuilder row: @escaping (Item) -> Row) -> some View {
+        let checked = members.filter { store.selection.contains($0.id) }
+        let all = checked.count == members.count
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Toggle("", isOn: Binding(get: { all }, set: { on in
+                    if on { store.selection.formUnion(members.map(\.id)) } else { store.selection.subtract(members.map(\.id)) }
+                }))
+                .toggleStyle(CheckboxStyle())
+                .help(all ? Text("Leave all of these out") : Text("Clean all of these"))
+                title().font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text("\(checked.count) of \(members.count)").font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
+                if !checked.isEmpty { Text(Bytes.format(ScanStore.total(checked))).font(.system(size: 13, weight: .semibold)) }
+            }
+            .monospacedDigit()
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+            ForEach(members) { row($0) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: 16)
+    }
+
+    /// `page`: where the item comes from, when its section mixes several pages.
+    private func row(_ item: Item, page: String? = nil) -> some View {
         let checked = store.selection.contains(item.id)
         return HStack(alignment: .top, spacing: 8) {
             Toggle("", isOn: Binding(get: { store.selection.contains(item.id) },
@@ -151,23 +186,37 @@ struct ConfirmSheet: View {
                     Text(item.title).lineLimit(1).truncationMode(.middle)
                     Image(systemName: item.safety.symbol).font(.system(size: 11)).foregroundStyle(item.safety.color)
                         .help(item.safety.title)
+                    if let page { Tag(text: page) }
                     Spacer()
                     if !item.finderPaths.isEmpty { RevealButton(paths: item.finderPaths, iconOnly: true) }
                     Text(Bytes.format(item.size)).monospacedDigit().foregroundStyle(Theme.secondaryText)
                 }
-                extra().padding(.leading, 30)
+                method(item).padding(.leading, 30)
             }
             .opacity(checked ? 1 : 0.45)
         }
     }
 
-    @ViewBuilder private func paths(_ item: Item) -> some View {
-        let all: [String] = {
-            switch item.action {
-            case .remove(let paths), .trash(let paths): paths
-            default: []
+    /// Exactly what cleaning the item does: its commands, or its paths and whether they are deleted or go to the Trash.
+    @ViewBuilder private func method(_ item: Item) -> some View {
+        switch item.action {
+        case .run(let commands):
+            ForEach(commands, id: \.self) { command in
+                Text("$ " + command.display).font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText).textSelection(.enabled)
             }
-        }()
+        case .remove(let all):
+            Label("Deleted for good", systemImage: "xmark.bin").font(.system(size: 11, weight: .medium))
+            paths(all)
+        case .trash(let all):
+            Label("Moved to the Trash", systemImage: "trash").font(.system(size: 11, weight: .medium))
+            paths(all)
+        case .none:
+            Label("Not cleaned", systemImage: "eye").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiaryText)
+        }
+    }
+
+    @ViewBuilder private func paths(_ all: [String]) -> some View {
         ForEach(all.prefix(4), id: \.self) { path in
             Text(DisplayPath.tilde(path)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondaryText)
                 .lineLimit(1).truncationMode(.middle).textSelection(.enabled)

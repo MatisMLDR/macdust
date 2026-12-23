@@ -164,8 +164,9 @@ final class ScanStore {
                    report.notices.contains(where: DockerScanner.isEngineDown) {
                     waitForDocker()
                 }
-                // Items that lost their Safe mark in this scan are hidden by "Safe only", hence unchecked as well.
-                let known = Set(allItems.map(\.id))
+                // Items that lost their Safe mark in this scan are hidden by "Safe only", hence unchecked as well, and so
+                // are those it only shows from now on (a build folder Git has come to track).
+                let known = Set(actionableItems.map(\.id))
                 selection.formIntersection(known)
                 keepResults()
             }
@@ -241,7 +242,8 @@ final class ScanStore {
         }
     }
 
-    var selectedItems: [Item] { allItems.filter { selection.contains($0.id) } }
+    /// What is checked, on every page: the review sheet lists all of it, whatever page opens it.
+    var selectedItems: [Item] { actionableItems.filter { selection.contains($0.id) } }
 
     // MARK: Running apps
 

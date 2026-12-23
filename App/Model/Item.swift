@@ -130,6 +130,8 @@ nonisolated struct Item: Identifiable, Sendable, Hashable, Codable {
     var group: String? = nil
     /// A second way to sort the items, beside `group`: a project artifact's family.
     var family: ArtifactFamily? = nil
+    /// The part of its page it is listed in (Xcode, Simulators, Temporary files).
+    var section: ItemSection? = nil
     /// Bytes freed by the cleanup: hard links shared with other folders are left out.
     var size: Int64
     var lastUsed: Date? = nil

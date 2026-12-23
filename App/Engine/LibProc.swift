@@ -77,6 +77,33 @@ nonisolated enum LibProc {
         return arguments
     }
 
+    struct OpenFile {
+        let id: FileID
+        let bytes: Int64
+        /// 0: deleted, its space is held until the last process closes it.
+        let links: Int
+    }
+
+    /// The regular files a process holds open. Empty for another user's process.
+    static func openFiles(of pid: pid_t) -> [OpenFile] {
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard needed > 0 else { return [] }
+        var descriptors = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 16)
+        let read = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &descriptors, Int32(descriptors.count * stride))
+        guard read > 0 else { return [] }
+        return descriptors.prefix(Int(read) / stride).compactMap { descriptor in
+            guard descriptor.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) else { return nil }
+            var info = vnode_fdinfo()
+            let size = Int32(MemoryLayout<vnode_fdinfo>.size)
+            guard proc_pidfdinfo(pid, descriptor.proc_fd, PROC_PIDFDVNODEINFO, &info, size) == size else { return nil }
+            let file = info.pvi.vi_stat
+            guard mode_t(file.vst_mode) & S_IFMT == S_IFREG else { return nil }
+            return OpenFile(id: FileID(device: dev_t(bitPattern: file.vst_dev), inode: file.vst_ino),
+                            bytes: file.vst_blocks * 512, links: Int(file.vst_nlink))
+        }
+    }
+
     /// Current working directory, or nil for another user's process.
     static func workingDirectory(of pid: pid_t) -> String? {
         var info = proc_vnodepathinfo()

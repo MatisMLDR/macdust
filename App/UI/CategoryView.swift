@@ -12,10 +12,14 @@ struct CategoryView: View {
     @State private var staleOnly = false
     @State private var sort = SortOrder.size
     @State private var focusedID: String?
-    @State private var confirming: ConfirmRequest?
+    /// Sections whose items are listed: the page opens on the sections alone.
+    @State private var opened: Set<ItemSection> = []
+    /// Opens the review sheet.
+    let review: () -> Void
 
-    init(category: CategoryID, focus: String? = nil) {
+    init(category: CategoryID, focus: String? = nil, review: @escaping () -> Void = {}) {
         self.category = category
+        self.review = review
         _focusedID = State(initialValue: focus)
     }
 
@@ -39,12 +43,33 @@ struct CategoryView: View {
         }
     }
 
+    /// The page's sections (Xcode, Simulators, Temporary files); nil: a plain list.
+    private var sections: [(section: ItemSection, items: [Item])]? { ItemSection.split(items) }
+
+    /// The sections are the page's groups: no menu to pick one.
+    private var isSectioned: Bool { allItems.contains { $0.section != nil } }
+
+    /// The items in the order of the list.
+    private var listed: [Item] { sections.map { $0.flatMap(\.items) } ?? items }
+
+    /// One section is shown, or a search looks in all of them: their items are always listed.
+    private var alwaysOpen: Bool { group != nil || !search.isEmpty }
+
     /// Items MacDust only shows are dimmed among those it cleans, not on a page that holds nothing else (Applications).
     private var dimsShownOnly: Bool { allItems.contains(where: \.action.isActionable) }
 
+    /// Temporary files: nothing to select, a restart frees them.
+    private var freedByRestart: Bool { category == .temporary }
+
     private var selectedHere: [Item] { allItems.filter { store.selection.contains($0.id) } }
     private var focused: Item? { allItems.first { $0.id == focusedID } }
-    private var groups: [String] { Array(Set(allItems.compactMap(\.group))).sorted() }
+    private var groups: [String] {
+        ItemSection.split(allItems)?.map(\.section.title) ?? Array(Set(allItems.compactMap(\.group))).sorted()
+    }
+
+    /// False for a section better kept: no button takes all of it.
+    private func offersAll(_ group: String) -> Bool { allItems.first { $0.group == group }?.section?.offersAll != false }
+
     /// The families present (Projects: dependencies, builds, outputs, caches), in a fixed order.
     private var families: [ArtifactFamily] { ArtifactFamily.allCases.filter { family in allItems.contains { $0.family == family } } }
 
@@ -96,19 +121,27 @@ struct CategoryView: View {
                         .id(focused.id)
                         .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
                                                 removal: .opacity))
-                } else if let name = focusedGroup {
-                    GroupDetailCard(name: name, items: allItems.filter { $0.group == name }) {
+                } else if let section = focusedSection {
+                    SectionDetailCard(section: section, items: allItems.filter { $0.section == section }) {
                         withAnimation(.spring(duration: 0.45, bounce: 0.2)) {
-                            group = name
+                            group = section.title
                             focusedID = nil
                         }
                     }
-                    .id(name)
+                    .id(section)
                     .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                 }
-                SelectionBar(count: selectedHere.count, size: ScanStore.total(selectedHere)) {
+                // The button cleans what is checked on every page, so the count beside it covers them all too.
+                let selected = freedByRestart ? [] : store.selectedItems
+                SelectionBar(count: selected.count, size: ScanStore.total(selected)) {
                     // A second click unselects what the first one selected.
-                    if group != nil || family != nil {
+                    if freedByRestart {
+                        let size = store.informativeTotal(in: category)
+                        if size > 0 {
+                            Label("Restart your Mac to free \(Bytes.format(size))", systemImage: "arrow.clockwise")
+                                .font(.system(size: 14, weight: .medium))
+                        }
+                    } else if group != nil || family != nil, group.map(offersAll) ?? true {
                         // A group or a family is shown: one click takes all of it (every DerivedData folder, every
                         // build of every project…).
                         let members = selectableInFilters
@@ -125,14 +158,10 @@ struct CategoryView: View {
                         .disabled(safeShown.isEmpty)
                     }
                 } trailing: {
-                    Button("Review and clean…") { confirming = ConfirmRequest(items: selectedHere) }
-                        .buttonStyle(AccentButtonStyle())
-                        .disabled(selectedHere.isEmpty || store.cleanup?.finished == false)
-                        .keyboardShortcut(.return, modifiers: .command)
+                    if !freedByRestart { ReviewButton(action: review) }
                 }
             }
         }
-        .sheet(item: $confirming) { ConfirmSheet(items: $0.items) }
     }
 
     // MARK: Left panel
@@ -155,43 +184,7 @@ struct CategoryView: View {
                 if state?.scanning ?? true { ProgressView().controlSize(.small) }
             }
             HStack(spacing: 14) {
-                Menu {
-                    Button("Safe items") {
-                        for item in items where item.safety == .safe && store.canSelect(item) { store.selection.insert(item.id) }
-                    }
-                    Button("Everything shown") { for item in items where store.canSelect(item) { store.selection.insert(item.id) } }
-                    if families.count > 1 {
-                        Section("By type") {
-                            ForEach(families, id: \.self) { family in
-                                let members = selectable(in: family)
-                                Button {
-                                    store.selection.formUnion(members.map(\.id))
-                                } label: {
-                                    Text(verbatim: "\(family.title) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
-                                }
-                                .disabled(members.isEmpty)
-                            }
-                        }
-                    }
-                    if groups.count > 1 {
-                        Section("By group") {
-                            ForEach(groups, id: \.self) { name in
-                                let members = selectable(in: name)
-                                Button {
-                                    store.selection.formUnion(members.map(\.id))
-                                } label: {
-                                    Text(verbatim: "\(name) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
-                                }
-                                .disabled(members.isEmpty)
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("None") { store.selection.subtract(allItems.map(\.id)) }
-                } label: {
-                    menuLabel(String(localized: "Select:"), String(localized: "Manually"))
-                }
-                .menuStyle(.button).buttonStyle(.plain).fixedSize()
+                if !freedByRestart { selectMenu }
                 Menu {
                     Picker("Sort", selection: $sort) {
                         Text("Size").tag(SortOrder.size)
@@ -204,7 +197,7 @@ struct CategoryView: View {
                 }
                 .menuStyle(.button).buttonStyle(.plain).fixedSize()
                 Spacer()
-                if groups.count > 1 {
+                if groups.count > 1, !isSectioned {
                     Menu {
                         Button("All groups") { group = nil }
                         Divider()
@@ -224,21 +217,23 @@ struct CategoryView: View {
                 .toggleStyle(LabeledCheckboxStyle())
             }
             ForEach(state?.report.notices ?? [], id: \.self) { NoticeView(notice: $0) }
+            if isSectioned, group != nil {
+                Button("All sections", systemImage: "chevron.left") { showAllSections() }
+                    .buttonStyle(GlassButtonStyle(compact: true))
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(items) { item in
-                            ItemRow(item: item, isChecked: binding(for: item), selectable: store.canSelect(item),
-                                    blockedBy: store.blockingApp(for: item), focused: focusedID == item.id,
-                                    dimmed: !item.action.isActionable && dimsShownOnly) {
-                                withAnimation(.spring(duration: 0.45, bounce: 0.2)) { focusedID = item.id }
-                            }
-                            .id(item.id)
-                        }
+                        if let sections { sectionedList(sections) } else { ForEach(items) { row($0) } }
                     }
                 }
-                .onChange(of: focusedID) { _, id in
-                    if let id { withAnimation { proxy.scrollTo(id) } }
+                .onChange(of: focusedID, initial: true) { _, id in
+                    guard let id else { return }
+                    if let section = allItems.first(where: { $0.id == id })?.section, !opened.contains(section) {
+                        withAnimation { _ = opened.insert(section) }
+                    }
+                    // Its row exists once the section is open.
+                    Task { withAnimation { proxy.scrollTo(id) } }
                 }
                 .overlay {
                     if items.isEmpty, !(state?.scanning ?? true) {
@@ -251,6 +246,99 @@ struct CategoryView: View {
         .padding(16)
         .frame(maxHeight: .infinity, alignment: .top)
         .glassPanel()
+    }
+
+    private var selectMenu: some View {
+        Menu {
+            Button("Safe items") {
+                for item in items where item.safety == .safe && store.canSelect(item) { store.selection.insert(item.id) }
+            }
+            Button("Everything shown") { for item in items where store.canSelect(item) { store.selection.insert(item.id) } }
+            if families.count > 1 {
+                Section("By type") {
+                    ForEach(families, id: \.self) { family in
+                        let members = selectable(in: family)
+                        Button {
+                            store.selection.formUnion(members.map(\.id))
+                        } label: {
+                            Text(verbatim: "\(family.title) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
+                        }
+                        .disabled(members.isEmpty)
+                    }
+                }
+            }
+            if groups.count > 1 {
+                Section("By group") {
+                    ForEach(groups.filter(offersAll), id: \.self) { name in
+                        let members = selectable(in: name)
+                        Button {
+                            store.selection.formUnion(members.map(\.id))
+                        } label: {
+                            Text(verbatim: "\(name) · \(members.count) · \(Bytes.format(ScanStore.total(members)))")
+                        }
+                        .disabled(members.isEmpty)
+                    }
+                }
+            }
+            Divider()
+            Button("None") { store.selection.subtract(allItems.map(\.id)) }
+        } label: {
+            menuLabel(String(localized: "Select:"), String(localized: "Manually"))
+        }
+        .menuStyle(.button).buttonStyle(.plain).fixedSize()
+    }
+
+    private func row(_ item: Item) -> some View {
+        ItemRow(item: item, isChecked: binding(for: item), selectable: store.canSelect(item),
+                blockedBy: store.blockingApp(for: item), focused: focusedID == item.id,
+                dimmed: !item.action.isActionable && dimsShownOnly) {
+            withAnimation(.spring(duration: 0.45, bounce: 0.2)) { focusedID = item.id }
+        }
+        .id(item.id)
+    }
+
+    /// Under each verdict, its sections, each with what it is; its items are listed once it is opened.
+    private func sectionedList(_ sections: [(section: ItemSection, items: [Item])]) -> some View {
+        ForEach(Verdict.allCases, id: \.self) { verdict in
+            let parts = sections.filter { $0.section.verdict == verdict }
+            if !parts.isEmpty {
+                VerdictHeader(verdict: verdict, size: parts.flatMap(\.items).reduce(0) { $0 + $1.size })
+                ForEach(parts, id: \.section) { part in
+                    sectionHeader(part.section, part.items).padding(.bottom, 4)
+                    if alwaysOpen || opened.contains(part.section) {
+                        ForEach(part.items) { row($0).padding(.leading, 10) }
+                        Color.clear.frame(height: 6)
+                    }
+                }
+            }
+        }
+    }
+
+    private func sectionHeader(_ section: ItemSection, _ members: [Item]) -> some View {
+        let selectable = members.filter(store.canSelect)
+        let bubble = bubbleID(section, members)
+        return SectionHeader(
+            section: section, items: members, checkedCount: members.count { store.selection.contains($0.id) },
+            isChecked: section.offersAll ? Binding(get: { allSelected(selectable) }, set: { _ in toggle(selectable) }) : nil,
+            selectable: !selectable.isEmpty, open: alwaysOpen || opened.contains(section), focused: focusedID == bubble
+        ) {
+            if group != nil { return showAllSections() }
+            guard !alwaysOpen else { return }
+            withAnimation(.spring(duration: 0.35, bounce: 0.1)) {
+                if opened.remove(section) == nil {
+                    opened.insert(section)
+                    focusedID = bubble
+                }
+            }
+        }
+        .id(Self.groupBubblePrefix + section.rawValue)
+    }
+
+    private func showAllSections() {
+        withAnimation(.spring(duration: 0.45, bounce: 0.2)) {
+            group = nil
+            focusedID = nil
+        }
     }
 
     /// One chip per family: Projects can show only its builds, only its dependencies…
@@ -330,7 +418,7 @@ struct CategoryView: View {
 
     private func stepButton(_ symbol: String, by offset: Int) -> some View {
         Button {
-            let list = items
+            let list = listed
             guard !list.isEmpty else { return }
             let index = list.firstIndex { $0.id == focusedID }.map { $0 + offset } ?? (offset > 0 ? 0 : list.count - 1)
             withAnimation(.spring(duration: 0.45, bounce: 0.2)) { focusedID = list[min(max(index, 0), list.count - 1)].id }
@@ -342,39 +430,46 @@ struct CategoryView: View {
         .buttonStyle(.plain)
     }
 
-    /// Groups drawn as one bubble while every group is listed: DerivedData's many folders read as one thing.
-    /// With the group filter set, its items get their own bubbles again.
-    static let mergedGroups: [CategoryID: Set<String>] = [.xcode: [XcodeScanner.derivedDataGroup]]
+    /// A section is one bubble while every section is listed: many small folders read as one thing. With one section
+    /// shown, or in a search, its items get their own bubbles.
     static let groupBubblePrefix = "group:"
 
-    /// The merged group whose bubble is focused.
-    private var focusedGroup: String? {
-        guard let id = focusedID, id.hasPrefix(Self.groupBubblePrefix) else { return nil }
-        return String(id.dropFirst(Self.groupBubblePrefix.count))
+    private func section(ofBubble id: String?) -> ItemSection? {
+        guard let id, id.hasPrefix(Self.groupBubblePrefix) else { return nil }
+        return ItemSection(rawValue: String(id.dropFirst(Self.groupBubblePrefix.count)))
+    }
+
+    /// The section whose bubble is focused.
+    private var focusedSection: ItemSection? { section(ofBubble: focusedID) }
+
+    /// A section of one item is that item's bubble.
+    private func bubbleID(_ section: ItemSection, _ members: [Item]) -> String {
+        members.count == 1 ? members[0].id : Self.groupBubblePrefix + section.rawValue
     }
 
     private var bubbleList: [Bubble] {
-        let merged = group == nil ? Self.mergedGroups[category] ?? [] : []
-        var bubbles: [Bubble] = []
-        var members: [String: [Item]] = [:]
-        for item in items where item.size > 0 {
-            if let name = item.group, merged.contains(name) {
-                members[name, default: []].append(item)
-            } else {
-                bubbles.append(Bubble(id: item.id, title: bubbleTitle(item), value: item.size, valueText: Bytes.format(item.size),
-                                      icon: Icons.source(for: item), checked: store.selection.contains(item.id),
-                                      focused: focusedID == item.id, dimmed: !store.canSelect(item) && (item.action.isActionable || dimsShownOnly)))
+        guard !alwaysOpen, let sections else { return BubbleMap.top(items.filter { $0.size > 0 }.map(itemBubble)) }
+        return BubbleMap.top(sections.compactMap { section, members in
+            if members.count == 1 {
+                guard members[0].size > 0 else { return nil }
+                var bubble = itemBubble(members[0])
+                bubble.verdict = section.verdict
+                return bubble
             }
-        }
-        for (name, list) in members {
-            let selectable = list.filter(store.canSelect)
-            let total = list.reduce(Int64(0)) { $0 + $1.size }
-            let id = Self.groupBubblePrefix + name
-            bubbles.append(Bubble(id: id, title: name, value: total, valueText: Bytes.format(total),
-                                  icon: Icons.source(for: list[0]), checked: allSelected(selectable),
-                                  focused: focusedID == id, dimmed: selectable.isEmpty && dimsShownOnly))
-        }
-        return BubbleMap.top(bubbles)
+            let total = members.reduce(Int64(0)) { $0 + $1.size }
+            guard total > 0 else { return nil }
+            let selectable = members.filter(store.canSelect)
+            let id = bubbleID(section, members)
+            return Bubble(id: id, title: section.title, value: total, valueText: Bytes.format(total), icon: .symbol(section.symbol),
+                          checked: allSelected(selectable), focused: focusedID == id, dimmed: selectable.isEmpty && dimsShownOnly,
+                          verdict: section.verdict)
+        })
+    }
+
+    private func itemBubble(_ item: Item) -> Bubble {
+        Bubble(id: item.id, title: bubbleTitle(item), value: item.size, valueText: Bytes.format(item.size),
+               icon: Icons.source(for: item), checked: store.selection.contains(item.id),
+               focused: focusedID == item.id, dimmed: !store.canSelect(item) && (item.action.isActionable || dimsShownOnly))
     }
 
     @ViewBuilder private var bubbles: some View {
@@ -391,10 +486,10 @@ struct CategoryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             BubbleMap(bubbles: shown, focusedID: focusedID) { id in
-                if id.hasPrefix(Self.groupBubblePrefix) {
-                    // A merged group: the whole group is checked or unchecked, like one item.
+                if let section = section(ofBubble: id) {
+                    // The whole section is checked or unchecked, like one item, unless it is better kept.
                     withAnimation(.spring(duration: 0.45, bounce: 0.2)) { focusedID = id }
-                    toggle(selectable(in: String(id.dropFirst(Self.groupBubblePrefix.count))))
+                    if section.offersAll { toggle(allItems.filter { $0.section == section && store.canSelect($0) }) }
                     return
                 }
                 guard let item = allItems.first(where: { $0.id == id }) else { return }
@@ -446,6 +541,19 @@ struct ItemRow: View {
     let onFocus: () -> Void
     @State private var hovering = false
 
+    private var isBuild: Bool { item.section == .xcodeGone || item.section == .xcodeBuilds }
+
+    /// Its project, or where it is. Builds of one project differ by the folder it is in; an archive by its title and date.
+    private var place: String {
+        if item.category == .projects { return item.groupName }
+        if isBuild { return (item.detail as NSString).deletingLastPathComponent }
+        let isArchive = item.section == .xcodeArchives || item.section == .xcodeOldArchives
+        return isArchive && lastUse != nil ? "" : item.detail
+    }
+
+    /// When it last served, where that tells which ones to pick: never cut, unlike the path after it.
+    private var lastUse: String? { item.section?.showsLastUse == true ? item.lastUsed?.relativeText : nil }
+
     var body: some View {
         HStack(spacing: 10) {
             if item.action.isActionable { Toggle("", isOn: isChecked).toggleStyle(CheckboxStyle()).disabled(!selectable) }
@@ -453,20 +561,26 @@ struct ItemRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(item.title).font(.system(size: 14)).lineLimit(1).truncationMode(.middle)
-                    if let badge = item.badges.first { Tag(text: badge) }
+                    // "Project gone" is the section's own title.
+                    if let badge = item.badges.first, item.section != .xcodeGone { Tag(text: badge) }
                 }
-                Text(item.category == .projects ? (item.groupName) : item.detail)
-                    .font(.system(size: 11)).foregroundStyle(Theme.tertiaryText).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 0) {
+                    if let lastUse { Text(verbatim: place.isEmpty ? lastUse : lastUse + " · ").fixedSize() }
+                    Text(place).truncationMode(isBuild ? .head : .middle)
+                }
+                .font(.system(size: 11)).foregroundStyle(Theme.tertiaryText).lineLimit(1)
             }
             Spacer(minLength: 6)
             if let blockedBy {
                 Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
                     .help("Quit \(blockedBy.name) first.")
             }
-            if item.action.isActionable {
+            if item.action.isActionable, item.section != nil {
+                // Its section says whether it can go; the detail card and the review sheet keep the mark.
+            } else if item.action.isActionable {
                 Image(systemName: item.safety.symbol).font(.system(size: 11)).foregroundStyle(item.safety.color)
                     .help("\(item.safety.title): \(item.safety.explanation)")
-            } else {
+            } else if item.section?.verdict != .restart {
                 Image(systemName: "eye").font(.system(size: 11)).foregroundStyle(Theme.tertiaryText)
                     .help("Shown for information: MacDust does not clean it.")
             }
@@ -557,14 +671,15 @@ struct ItemDetailCard: View {
             .help(commands.map(\.display).joined(separator: "\n"))
         case .remove: Label("Deleted for good", systemImage: "xmark.bin").foregroundStyle(Theme.secondaryText)
         case .trash: Label("Moved to the Trash", systemImage: "trash").foregroundStyle(Theme.secondaryText)
-        case .none: Label("Not cleaned", systemImage: "eye").foregroundStyle(Theme.tertiaryText)
+        case .none:
+            if let verdict = item.section?.verdict, verdict == .restart {
+                Label { Text(verdict.title) } icon: { Image(systemName: verdict.symbol).foregroundStyle(verdict.color) }
+                    .foregroundStyle(Theme.secondaryText)
+            } else {
+                Label("Not cleaned", systemImage: "eye").foregroundStyle(Theme.tertiaryText)
+            }
         }
     }
-}
-
-struct ConfirmRequest: Identifiable {
-    let items: [Item]
-    var id: String { items.map(\.id).joined(separator: "|") }
 }
 
 /// Shows an item's files in the Finder before it is cleaned: one button, or a menu of its paths when it has several.
@@ -607,44 +722,5 @@ struct RevealButton: View {
         } else {
             Label("Show in Finder", systemImage: "folder")
         }
-    }
-}
-
-/// The focused merged bubble (DerivedData): how much it holds, how much is checked, and where to look.
-struct GroupDetailCard: View {
-    @Environment(ScanStore.self) private var store
-    let name: String
-    let items: [Item]
-    let showList: () -> Void
-
-    /// The folder holding every item of the group, when they share one (`~/Library/Developer/Xcode/DerivedData`).
-    private var commonFolder: String? {
-        let parents = Set(items.compactMap { $0.finderPaths.first.map { ($0 as NSString).deletingLastPathComponent } })
-        return parents.count == 1 ? parents.first : nil
-    }
-
-    var body: some View {
-        let selected = items.filter { store.selection.contains($0.id) }
-        HStack(alignment: .top, spacing: 14) {
-            IconView(source: items.first.map { Icons.source(for: $0) } ?? .symbol("folder"), size: 46)
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 6) {
-                    Text(name).font(.system(size: 15, weight: .semibold))
-                    Spacer()
-                    Text(Bytes.format(ScanStore.total(items))).font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                }
-                Text("\(items.count) items · \(selected.count) checked (\(Bytes.format(ScanStore.total(selected))))")
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
-                Text("Click the bubble to check or uncheck the whole group. Each project has its own line in the list.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondaryText).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Show the list", systemImage: "list.bullet", action: showList)
-                        .buttonStyle(GlassButtonStyle(compact: true))
-                    if let folder = commonFolder { RevealButton(paths: [folder]) }
-                }
-            }
-        }
-        .padding(16)
-        .glassPanel(cornerRadius: 18)
     }
 }

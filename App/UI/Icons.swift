@@ -62,6 +62,8 @@ enum Icons {
     }
 
     static func source(for item: Item) -> IconSource {
+        // Swap files have no icon of their own.
+        if item.section == .tempSwap { return .symbol(ItemSection.tempSwap.symbol) }
         if let app = item.blockedBy?.bundleIDs.first, image(.app(bundleID: app)) != nil { return .app(bundleID: app) }
         if let app = categoryApps[item.category], image(.app(bundleID: app)) != nil { return .app(bundleID: app) }
         let paths: [String] = {

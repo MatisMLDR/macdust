@@ -3,7 +3,8 @@ import SwiftUI
 struct DashboardView: View {
     @Environment(ScanStore.self) private var store
     @Binding var route: Route
-    @State private var confirming: ConfirmRequest?
+    /// Opens the review sheet.
+    let review: () -> Void
 
     private var actionable: [Item] { store.actionableItems }
 
@@ -21,13 +22,10 @@ struct DashboardView: View {
                 SelectionBar(count: store.selectedItems.count, size: ScanStore.total(store.selectedItems)) {
                     memoryPill
                 } trailing: {
-                    Button("Review and clean…") { confirming = ConfirmRequest(items: store.selectedItems) }
-                        .buttonStyle(AccentButtonStyle())
-                        .disabled(store.selectedItems.isEmpty || store.cleanup?.finished == false)
+                    ReviewButton(action: review)
                 }
             }
         }
-        .sheet(item: $confirming) { ConfirmSheet(items: $0.items) }
         .task {
             while !Task.isCancelled {
                 await store.refreshResources()
@@ -50,6 +48,7 @@ struct DashboardView: View {
                 .animation(.easeOut(duration: 0.3), value: store.isScanning)
                 Text("\(actionable.count) items in \(categories.filter { $0.1 > 0 }.count) categories")
                     .font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                restartLine
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(store.settings.safeOnly ? [.safe] : Safety.allCases, id: \.self) { safety in
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -106,6 +105,20 @@ struct DashboardView: View {
         .glassPanel()
     }
 
+    /// What a restart frees by itself, apart from what MacDust can clean.
+    @ViewBuilder private var restartLine: some View {
+        let size = store.informativeTotal(in: .temporary)
+        if size > 0 {
+            Button { route = .category(.temporary) } label: {
+                Label("\(Bytes.format(size)) more after a restart", systemImage: "arrow.clockwise")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mint)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Swap and temporary files: macOS empties them when it starts.")
+        }
+    }
+
     /// Checks everything marked Safe on every page; a second click unchecks it. Other checks stay.
     private var safeButton: some View {
         let safe = store.safeItems
@@ -130,6 +143,7 @@ struct DashboardView: View {
 
     private func count(_ category: CategoryID) -> LocalizedStringKey {
         let items = store.items(in: category)
+        if category == .temporary, !items.isEmpty { return "Gone after a restart" }
         let actionable = items.filter(\.action.isActionable).count
         return actionable == 0 && !items.isEmpty ? "\(items.count) to check by hand" : "\(actionable) items"
     }

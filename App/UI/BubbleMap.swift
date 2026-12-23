@@ -9,6 +9,8 @@ struct Bubble: Identifiable, Equatable {
     var checked = false
     var focused = false
     var dimmed = false
+    /// A section of a page: whether it can go.
+    var verdict: Verdict? = nil
 }
 
 /// Items as glass drops whose area follows their size. The `liquidGlass` Metal shader draws the glass over a still
@@ -195,6 +197,8 @@ private struct StillBackdrop: View {
 private struct GlassDrop: View, Equatable {
     let bubble: Bubble
     let radius: CGFloat
+    /// From this radius on, the verdict is spelled out; below, only its symbol fits.
+    private static let verdictRadius: CGFloat = 84
 
     var body: some View {
         ZStack {
@@ -222,7 +226,18 @@ private struct GlassDrop: View, Equatable {
                 .lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: radius * 1.5)
             if radius > 38 {
-                Text(bubble.valueText).font(.system(size: titleSize, weight: .semibold)).monospacedDigit()
+                HStack(spacing: titleSize * 0.35) {
+                    if let verdict = bubble.verdict, radius <= Self.verdictRadius {
+                        Image(systemName: verdict.symbol).foregroundStyle(verdict.color)
+                    }
+                    Text(bubble.valueText).monospacedDigit()
+                }
+                .font(.system(size: titleSize, weight: .semibold))
+            }
+            if let verdict = bubble.verdict, radius > Self.verdictRadius {
+                Label { Text(verdict.title) } icon: { Image(systemName: verdict.symbol).foregroundStyle(verdict.color) }
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
             }
         }
         .foregroundStyle(.white)

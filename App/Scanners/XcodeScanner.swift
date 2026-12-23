@@ -43,13 +43,13 @@ nonisolated struct XcodeScanner: CategoryScanner {
             Candidate(id: "xcode.clang", category: .xcode, title: String(localized: "Clang and Swift module cache"),
                       paths: DiskUsage.entries(clang).map { clang + "/" + $0 }, safety: .safe, method: .remove,
                       detail: String(localized: "Builds outside Xcode (swift build, swiftc, SourceKit-LSP)"),
-                      group: String(localized: "Caches"),
+                      section: .xcodeCaches,
                       note: String(localized: "Precompiled modules, rebuilt by the next compile. Waits while a compiler or Xcode runs."),
                       blockedBy: AppRef(name: "Xcode", bundleIDs: ["com.apple.dt.Xcode"], processNames: compilerProcesses),
                       roots: [clang]),
             Candidate(id: "xcode.instruments", category: .xcode, title: String(localized: "Unsaved Instruments recordings"),
                       paths: traces, safety: .review, method: .remove,
-                      detail: String(localized: "\(traces.count) recording(s) in the temporary folder"), group: String(localized: "Caches"),
+                      detail: String(localized: "\(traces.count) recording(s) in the temporary folder"), section: .xcodeLogs,
                       note: String(localized: "Traces Instruments kept for documents closed without saving, at least a day old."),
                       blockedBy: AppRef(name: "Instruments", bundleIDs: ["com.apple.dt.Instruments"], processNames: ["xctrace"]),
                       roots: [system.temp]),
@@ -76,10 +76,6 @@ nonisolated struct XcodeScanner: CategoryScanner {
     static func xcodePreference(_ key: String) -> String? {
         CFPreferencesCopyAppValue(key as CFString, "com.apple.dt.Xcode" as CFString) as? String
     }
-
-    /// The group of DerivedData's folders: what each project's builds made (products and intermediates, index,
-    /// packages, logs), apart from Xcode's archives and caches.
-    static let derivedDataGroup = String(localized: "Build data (DerivedData)")
 
     /// DerivedData's shared folders, by what they hold.
     static let derivedDataTitles: [String: String] = [
@@ -121,11 +117,13 @@ nonisolated struct XcodeScanner: CategoryScanner {
             var badges: [String] = []
             var detail = DisplayPath.tilde(path)
             var title = Self.derivedDataTitles[name] ?? Self.projectName(fromDerivedDataFolder: name)
+            var section = Self.derivedDataTitles[name] == nil ? ItemSection.xcodeBuilds : .xcodeCaches
             if let workspace = info.workspacePath {
                 detail = DisplayPath.tilde(workspace)
                 title = ((workspace as NSString).lastPathComponent as NSString).deletingPathExtension
                 if Self.canCheck(workspace, context: context), !DiskUsage.exists(workspace) {
                     badges.append(String(localized: "Project gone"))
+                    section = .xcodeGone
                 }
             }
             var note = String(localized: "Xcode rebuilds it at the next build.")
@@ -134,7 +132,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
                 note = sizes.map { "\($0.key) \(Bytes.format($0.value))" }.joined(separator: " · ") + ". " + note
             }
             return Candidate(id: "xcode.derived:\(scope)\(name)", category: category, title: title, paths: [path],
-                             safety: .safe, detail: detail, group: Self.derivedDataGroup, note: note, badges: badges,
+                             safety: .safe, detail: detail, section: section, note: note, badges: badges,
                              blockedBy: AppRef(name: title, folders: [path]),
                              roots: [root], lastUsed: info.lastAccessed, knownSize: parts.reduce(0) { $0 + $1.1 })
         }
@@ -155,13 +153,13 @@ nonisolated struct XcodeScanner: CategoryScanner {
             Candidate(id: "xcode.cache:Library/Developer/Xcode/UserData/Previews", category: category,
                       title: String(localized: "SwiftUI previews"), paths: [previews], safety: .safe,
                       method: .commands([Command("xcrun", ["simctl", "--set", "previews", "delete", "all"])]),
-                      group: String(localized: "Caches"),
+                      section: .xcodeCaches,
                       note: String(localized: "Simulators that run SwiftUI previews. Xcode makes them again at the next preview."),
                       blockedBy: Self.xcodeApp),
             Candidate(id: "xcode.cache:Library/Developer/XCPGDevices", category: category,
                       title: String(localized: "Playground devices"), paths: [playgrounds], safety: .safe,
                       method: .commands([Command("xcrun", ["simctl", "--set", playgrounds, "delete", "all"])]),
-                      group: String(localized: "Caches"),
+                      section: .xcodeCaches,
                       note: String(localized: "Simulators that run playgrounds. Xcode makes them again when a playground runs."),
                       blockedBy: Self.xcodeApp),
         ]
@@ -174,7 +172,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
         return [Candidate(id: "xcode.ddis", category: category, title: String(localized: "Developer disk images"),
                           paths: Measure.subdirectories(root), safety: .review,
                           method: .commands([Command("xcrun", ["devicectl", "manage", "ddis", "clean"])]),
-                          detail: root, group: String(localized: "Device support"),
+                          detail: root, section: .xcodeDevices,
                           note: String(localized: "Mounted on a device to run and debug apps. Xcode downloads them again when a device connects (devicectl manage ddis update)."),
                           blockedBy: Self.xcodeApp)]
     }
@@ -204,7 +202,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
             candidates.append(Candidate(id: "xcode.component:\(name)", category: category,
                                         title: title + (info.version.map { " (\($0))" } ?? ""), paths: [folder],
                                         safety: .review, method: .commands([Command("xcodebuild", ["-deleteComponent", name])]),
-                                        group: String(localized: "Components"), note: note, blockedBy: Self.xcodeApp))
+                                        section: .xcodeComponents, note: note, blockedBy: Self.xcodeApp))
         }
         return candidates
     }
@@ -236,7 +234,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
                 let newest = newestByModel[Self.deviceModel(fromSupportFolder: (path as NSString).lastPathComponent)] ?? nil
                 return Candidate(id: "xcode.devicesupport:\(platform):\((path as NSString).lastPathComponent)", category: category,
                                  title: "\(platform) \((path as NSString).lastPathComponent)", paths: [path], safety: .review,
-                                 group: String(localized: "Device support"),
+                                 section: .xcodeDevices,
                                  note: String(localized: "Symbols copied from a connected device. Xcode copies them again the next time that device is plugged in."),
                                  badges: path == newest ? [String(localized: "Most recent")] : [], roots: [root])
             }
@@ -250,25 +248,54 @@ nonisolated struct XcodeScanner: CategoryScanner {
     }
 
     private func archives(_ root: String) -> [Candidate] {
-        Measure.subdirectories(root).flatMap { day in
-            Measure.subdirectories(day).filter { $0.hasSuffix(".xcarchive") }.map { path in
-                let info = Self.archiveInfo(path + "/Info.plist")
-                let name = info.name ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
-                return Candidate(id: "xcode.archive:\(path)", category: category,
-                                 title: [name, info.version].compactMap { $0 }.joined(separator: " "),
-                                 paths: [path], safety: .caution, group: String(localized: "Archives"),
-                                 note: String(localized: "Holds the dSYMs needed to read crash reports of that build. Goes to the Trash."),
-                                 roots: [root], lastUsed: info.date)
-            }
+        let found = Measure.subdirectories(root).flatMap { day in
+            Measure.subdirectories(day).filter { $0.hasSuffix(".xcarchive") }
+                .map { (path: $0, info: Self.archiveInfo($0 + "/Info.plist")) }
+        }
+        let latest = Self.latestArchives(found)
+        return found.map { path, info in
+            Candidate(id: "xcode.archive:\(path)", category: category, title: Self.archiveTitle(path, info), paths: [path], safety: .caution,
+                      section: latest.contains(path) ? .xcodeArchives : .xcodeOldArchives,
+                      note: String(localized: "Holds the dSYMs needed to read crash reports of that build. Goes to the Trash."),
+                      roots: [root], lastUsed: info.date)
         }
     }
 
-    static func archiveInfo(_ plistPath: String) -> (name: String?, version: String?, date: Date?) {
+    struct ArchiveInfo: Sendable {
+        var name: String?
+        var bundleID: String?
+        var version: String?
+        var build: String?
+        var date: Date?
+    }
+
+    static func archiveInfo(_ plistPath: String) -> ArchiveInfo {
         guard let data = FileManager.default.contents(atPath: plistPath),
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else { return (nil, nil, nil) }
+        else { return ArchiveInfo() }
         let app = plist["ApplicationProperties"] as? [String: Any]
-        return (plist["Name"] as? String, app?["CFBundleShortVersionString"] as? String, plist["CreationDate"] as? Date)
+        return ArchiveInfo(name: plist["Name"] as? String, bundleID: app?["CFBundleIdentifier"] as? String,
+                           version: app?["CFBundleShortVersionString"] as? String, build: app?["CFBundleVersion"] as? String,
+                           date: plist["CreationDate"] as? Date)
+    }
+
+    /// The most recent archive of each app. The iOS and Mac versions of an app may share a bundle ID: the scheme's name
+    /// tells them apart. An archive that does not say its app or its date counts as the latest: unknown means keep.
+    static func latestArchives(_ archives: [(path: String, info: ArchiveInfo)]) -> Set<String> {
+        let byApp = Dictionary(grouping: archives) { archive in
+            archive.info.date == nil ? archive.path : archive.info.bundleID.map { $0 + "|" + (archive.info.name ?? "") } ?? archive.path
+        }
+        return Set(byApp.values.compactMap { group in
+            group.max { ($0.info.date ?? .distantPast, $0.path) < ($1.info.date ?? .distantPast, $1.path) }?.path
+        })
+    }
+
+    /// `Heal 1.5.3 (1350)`; the file's own name when it says something else than the scheme (`Oversteer 1.0.0 (3)`, whose
+    /// scheme is `Unity-iPhone`).
+    static func archiveTitle(_ path: String, _ info: ArchiveInfo) -> String {
+        let file = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        guard let name = info.name, file.hasPrefix(name) else { return file }
+        return [name, info.version, info.build.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")
     }
 
     private func caches(_ context: ScanContext) -> [Candidate] {
@@ -277,7 +304,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
                                    title: String(localized: "iOS device logs"),
                                    paths: ["Library/Developer/Xcode/DeviceLogs", "Library/Developer/Xcode/iOS Device Logs"]
                                        .map(context.path),
-                                   safety: .review, group: String(localized: "Caches"),
+                                   safety: .review, section: .xcodeLogs,
                                    note: String(localized: "Crash and diagnostic logs copied from your devices for the Organizer. Those the devices no longer keep are lost."),
                                    blockedBy: Self.xcodeApp,
                                    roots: [context.path("Library/Developer/Xcode")])
@@ -292,7 +319,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
         ]
         return [deviceLogs] + entries.map { relative, title, root, safety in
             Candidate(id: "xcode.cache:\(relative)", category: category, title: title,
-                      paths: [context.path(relative)], safety: safety, group: String(localized: "Caches"),
+                      paths: [context.path(relative)], safety: safety, section: safety == .safe ? .xcodeCaches : .xcodeLogs,
                       note: String(localized: "Rebuilt by Xcode when needed."), blockedBy: Self.xcodeApp,
                       roots: [context.path(root)])
         }
@@ -311,7 +338,7 @@ nonisolated struct XcodeScanner: CategoryScanner {
                 return Candidate(id: "xcode.app:\(path)", category: category,
                                  title: ((path as NSString).lastPathComponent as NSString).deletingPathExtension
                                     + (version.map { " (\($0))" } ?? ""),
-                                 paths: [path], safety: .caution, group: String(localized: "Other Xcode copies"),
+                                 paths: [path], safety: .caution, section: .xcodeCopies,
                                  note: String(localized: "Not the Xcode in use. Goes to the Trash."),
                                  blockedBy: Self.xcodeApp, roots: ["/Applications"])
             }

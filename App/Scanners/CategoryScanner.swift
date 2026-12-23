@@ -25,7 +25,7 @@ nonisolated enum Scanners {
     static let all: [any CategoryScanner] = [
         XcodeScanner(), SimulatorScanner(), AndroidScanner(), DockerScanner(), PackageCacheScanner(), ToolchainScanner(),
         ProjectArtifactScanner(), AppCacheScanner(), AIToolsScanner(), AIModelScanner(), FilesScanner(), LargeFilesScanner(),
-        ApplicationsScanner(), SystemScanner(),
+        ApplicationsScanner(), TemporaryScanner(), SystemScanner(),
     ]
 }
 
@@ -42,6 +42,8 @@ nonisolated struct Candidate: Sendable {
     var detail: String? = nil
     var group: String? = nil
     var family: ArtifactFamily? = nil
+    /// Also gives the group's name.
+    var section: ItemSection? = nil
     var note: String? = nil
     var badges: [String] = []
     var blockedBy: AppRef? = nil
@@ -104,7 +106,7 @@ nonisolated enum Measure {
         var item = Item(id: candidate.id, category: candidate.category, title: candidate.title,
                     detail: present.count > 1 && candidate.detail == nil
                         ? detail + String(localized: " and \(present.count - 1) more") : detail,
-                    group: candidate.group, size: size, lastUsed: candidate.lastUsed ?? newest,
+                    group: candidate.group ?? candidate.section?.title, size: size, lastUsed: candidate.lastUsed ?? newest,
                     safety: candidate.safety, action: action, note: note, badges: candidate.badges,
                     blockedBy: candidate.blockedBy,
                     roots: candidate.roots ?? Array(Set(present.map { ($0 as NSString).deletingLastPathComponent })),
@@ -112,6 +114,7 @@ nonisolated enum Measure {
         item.locations = present
         item.absentApp = candidate.absentApp
         item.family = candidate.family
+        item.section = candidate.section
         item.unchanged = candidate.unchanged
         return item
     }

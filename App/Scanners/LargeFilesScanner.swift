@@ -3,14 +3,16 @@ import Darwin
 import Foundation
 
 /// The user's own big files. Only Downloads gives items to clean, always to the Trash: files forgotten there and exact
-/// copies of another file. Big files elsewhere (Documents, Movies…) and the libraries apps manage are shown with where
-/// they are and how to shrink them: MacDust never deletes there (`PathGuard`).
+/// copies of another file. Big files elsewhere (Documents, Movies…), folders of a project that Git does not keep
+/// (recordings, source pictures) and the libraries apps manage are shown with where they are and how to shrink them:
+/// MacDust never deletes there.
 /// Read only with Full Disk Access: otherwise macOS would ask for each folder mid-scan.
 nonisolated struct LargeFilesScanner: CategoryScanner {
     let category = CategoryID.largeFiles
     static let forgottenSize: Int64 = 100_000_000
     static let duplicateSize: Int64 = 1_000_000
     static let bigSize: Int64 = 500_000_000
+    static let bigFolderSize: Int64 = 1_000_000_000
 
     struct File: Sendable, Hashable {
         let path: String
@@ -33,6 +35,7 @@ nonisolated struct LargeFilesScanner: CategoryScanner {
         if context.fullDiskAccess {
             candidates += await downloads(context)
             candidates += await bigFiles(context)
+            candidates += await foldersOutsideGit(context)
             candidates += libraries(context)
         } else {
             report.notices.append(Notice(text: String(localized: "Your large files, duplicates and libraries are listed only with Full Disk Access."),
@@ -52,13 +55,15 @@ nonisolated struct LargeFilesScanner: CategoryScanner {
     /// Regular files of `minimum` bytes or more under `root`, `depth` levels down. Never follows a link, never enters a
     /// bundle, a hidden folder, a project (a folder holding `.git` or a project file) or a folder that is only in
     /// iCloud, and never lists a file that is: reading either would download it. Reads `limit` entries at most.
-    static func files(in root: String, minimum: Int64, depth: Int, limit: Int = 300_000, skip: (String) -> Bool = { _ in false }) -> [File] {
+    /// `scriptsMakeProject`: a folder with a lone `.py` counts as a project too.
+    static func files(in root: String, minimum: Int64, depth: Int, limit: Int = 300_000, scriptsMakeProject: Bool = true,
+                      skip: (String) -> Bool = { _ in false }) -> [File] {
         var found: [File] = []
         var stack = [(root, 1)]
         var read = 0
         while let (dir, level) = stack.popLast(), read < limit, !Task.isCancelled {
             let entries = DiskUsage.entries(dir)
-            if dir != root, isProject(entries) { continue }
+            if dir != root, isProject(entries, scriptsCount: scriptsMakeProject) { continue }
             for name in entries where !name.hasPrefix(".") {
                 read += 1
                 let path = dir + "/" + name
@@ -88,8 +93,11 @@ nonisolated struct LargeFilesScanner: CategoryScanner {
         folderExtension.contains(where: \.isLetter) && folderExtension.allSatisfy { $0.isLetter || $0.isNumber }
     }
 
-    static func isProject(_ entries: [String]) -> Bool {
-        entries.contains { name in name == ".git" || ProjectArtifactScanner.markerPatterns.contains { ArtifactRules.matches($0, name) } }
+    /// `scriptsCount` false: a script beside films (`cut.py`) does not make their folder a project. In Downloads it does: a
+    /// file there may be what the script reads.
+    static func isProject(_ entries: [String], scriptsCount: Bool = true) -> Bool {
+        let patterns = scriptsCount ? ProjectArtifactScanner.markerPatterns : ProjectArtifactScanner.markerPatterns.subtracting(["*.py"])
+        return entries.contains { name in name == ".git" || patterns.contains { ArtifactRules.matches($0, name) } }
     }
 
     // MARK: Downloads
@@ -217,13 +225,52 @@ nonisolated struct LargeFilesScanner: CategoryScanner {
         let skip: @Sendable (String) -> Bool = {
             context.isExcluded($0) || libraries.contains($0) || Self.modelExtensions.contains(($0 as NSString).pathExtension.lowercased())
         }
-        return await Parallel.map(roots) { Self.files(in: $0, minimum: Self.bigSize, depth: 8, skip: skip) }.flatMap { $0 }.map { file in
+        return await Parallel.map(roots) { Self.files(in: $0, minimum: Self.bigSize, depth: 8, scriptsMakeProject: false, skip: skip) }.flatMap { $0 }.map { file in
             let opened = ApplicationsScanner.usage(of: file.path).lastOpened
             return Candidate(id: "large.file:\(file.path)", category: category, title: (file.path as NSString).lastPathComponent,
                              paths: [file.path], safety: .caution, method: .none, detail: DisplayPath.tilde(file.path, home: context.home),
                              group: String(localized: "Big files in your folders"),
                              note: String(localized: "One of your own files: MacDust only shows where it is. Move it to another disk, or to the Trash in the Finder."),
                              lastUsed: [file.modified, opened].compactMap { $0 }.max())
+        }
+    }
+
+    /// Folders of 1 GB or more in the user's projects that Git ignores or was never told of, and that no other page lists:
+    /// recordings, source pictures, renders. Often the only copy.
+    private func foldersOutsideGit(_ context: ScanContext) async -> [Candidate] {
+        let walks = await Parallel.map(ProjectArtifactScanner.validRoots(context)) { ProjectArtifactScanner().explore($0, context: context) }
+        let repositories = walks.flatMap(\.repositories)
+        // A `__pycache__` in a folder of films is not worth cutting it in pieces.
+        let small: Set<String> = ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"]
+        let listed = walks.flatMap { $0.found.map(\.path) }.filter { !small.contains(($0 as NSString).lastPathComponent) } + repositories
+        let folders = await ProjectArtifactScanner.outsideGit(repositories).filter { !context.isExcluded($0) }
+        return await Parallel.map(folders) { folder in
+            Self.unlisted(folder, listed: listed, context: context)
+        }.flatMap { $0 }.map { path, size in
+            let repository = repositories.filter { path.hasPrefix($0 + "/") }.max { $0.count < $1.count } ?? ""
+            return Candidate(id: "large.folder:\(path)", category: category,
+                             title: (repository as NSString).lastPathComponent + path.dropFirst(repository.count), paths: [path],
+                             safety: .caution, method: .none, detail: DisplayPath.tilde(path, home: context.home),
+                             group: String(localized: "Project folders outside Git"),
+                             note: String(localized: "Git does not keep this folder: it may be your only copy. MacDust only shows where it is. Copy what matters to another disk before you delete it in the Finder."),
+                             knownSize: size, minSize: Self.bigFolderSize)
+        }
+    }
+
+    /// `folder` and its size when it is big and holds nothing another page lists (builds, dependencies, AI models, other
+    /// repositories); else those of its subfolders that are, so nothing is counted twice.
+    static func unlisted(_ folder: String, listed: [String], context: ScanContext, minimum: Int64 = bigFolderSize,
+                         minModel: Int64 = ModelFinder.minSize) -> [(path: String, size: Int64)] {
+        guard !listed.contains(folder), !context.isExcluded(folder), DiskUsage.isDirectory(folder) else { return [] }
+        var inside = listed.filter { $0.hasPrefix(folder + "/") }
+        if inside.isEmpty {
+            guard let size = DiskUsage.measure(folder)?.exclusive, size >= minimum else { return [] }
+            inside = ModelFinder.walk(folder, limit: ModelFinder.visibleDepth, context: context, claimed: [], minFileSize: minModel).map(\.path)
+            if inside.isEmpty { return [(folder, size)] }
+            if inside.contains(folder) { return [] }
+        }
+        return DiskUsage.entries(folder).sorted().flatMap {
+            unlisted(folder + "/" + $0, listed: inside, context: context, minimum: minimum, minModel: minModel)
         }
     }
 

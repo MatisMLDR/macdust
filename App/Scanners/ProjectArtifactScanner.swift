@@ -11,7 +11,7 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
     }
 
     func scan(_ context: ScanContext) async -> ScanReport {
-        let roots = context.projectRoots.filter { DiskUsage.isDirectory($0) && PathGuard.isValidRoot($0, home: context.home) }
+        let roots = Self.validRoots(context)
         let agentRoots = Self.agentWorktreeRoots(home: context.home)
             .filter { root in !context.isExcluded(root) && !roots.contains { root == $0 || root.hasPrefix($0 + "/") } }
         var report = ScanReport()
@@ -23,15 +23,14 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
             (protection: Self.innerProtection(found.path) ?? Self.userData(in: found.path, rule: found.match.rule).map(Protection.data),
              shipped: found.match.rule.family == .builds
                 ? Self.shippedFiles(found.path) + (found.match.rule.name == "build" ? Self.androidReleases(found.path) : []) : [],
-             generated: found.match.safety != .safe || !Self.isOrdinaryName(found.path) || Self.looksGenerated(found.path))
+             proven: found.match.safety != .safe || !Self.isOrdinaryName(found.path) || Self.looksGenerated(found.path))
         }
         let artifacts = found.map { (path: $0.path, project: Self.projectRoot(of: ($0.path as NSString).deletingLastPathComponent, scanRoot: $0.root)) }
         let tracked = await Self.gitTracked(artifacts)
-        let ignored = await Self.gitIgnored(zip(artifacts, inner).filter { !$0.1.generated }.map(\.0))
         let candidates = zip(found, inner).map { found, inner in
             candidate(for: found, context: context, agentRoots: agentRoots,
                       protection: inner.protection ?? tracked[found.path] ?? .none, shipped: inner.shipped,
-                      proven: inner.generated || ignored.contains(found.path))
+                      proven: inner.proven)
         }
         report.items = await Measure.items(candidates)
         return report
@@ -250,23 +249,41 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
 
     static func isOrdinaryName(_ path: String) -> Bool { ordinaryNames.contains((path as NSString).lastPathComponent.lowercased()) }
 
-    /// Something in the folder that only a build tool leaves there: `CACHEDIR.TAG` (Cargo…), CMake's cache, Xcode's
-    /// build data, Gradle's intermediates, Flutter's build ID, MSBuild's restore file.
-    static func looksGenerated(_ path: String) -> Bool {
-        ["CACHEDIR.TAG", ".rustc_info.json", "CMakeCache.txt", "XCBuildData", "Build/Intermediates.noindex", "Intermediates.noindex",
-         "intermediates", ".last_build_id", "project.assets.json", "maven-status", "debug/.fingerprint", "release/.fingerprint"]
-            .contains { DiskUsage.exists(path + "/" + $0) }
+    /// What only a build tool leaves in its folder: `CACHEDIR.TAG` (Cargo…), CMake's cache, Xcode's build data, Gradle's
+    /// intermediates and classes, Flutter's build ID, MSBuild's restore file, Maven's, a coverage report, Storybook's
+    /// manager, Unreal's build rules, React Native's generated code.
+    static let buildMarks = ["CACHEDIR.TAG", ".rustc_info.json", "CMakeCache.txt", "XCBuildData", "Intermediates.noindex", "intermediates",
+                             "classes/java", "classes/kotlin", ".last_build_id", "project.assets.json", "maven-status", "maven-archiver",
+                             "debug/.fingerprint", "release/.fingerprint", "lcov-report", "lcov.info", "coverage-final.json", "sb-manager",
+                             "Build/BuildRules", "ShaderAutogen", "generated/ios"]
+
+    /// A build tool made this folder: it holds one of `buildMarks`, or nothing but folders that do (a script's `build/sim`
+    /// and `build/device`) and logs. That Git ignores it proves nothing: people keep screenshots and films there too.
+    static func looksGenerated(_ path: String, depth: Int = 0) -> Bool {
+        let entries = DiskUsage.entries(path)
+        var own = entries.filter { $0 != ".DS_Store" && !$0.hasSuffix(".log") }
+        if DiskUsage.isDirectory(path + "/Build/Intermediates.noindex") {
+            // `xcodebuild -derivedDataPath build`: what else was put beside Xcode's files is not Xcode's.
+            own.removeAll(where: BuildSignature.derivedDataEntries.contains)
+            if own.isEmpty { return true }
+        } else if buildMarks.contains(where: { DiskUsage.exists(path + "/" + $0) }) || entries.contains(where: { $0.hasPrefix("bdist.") }) {
+            // (setuptools' `build/bdist.macosx-26-arm64`)
+            return true
+        }
+        return depth == 0 && !own.isEmpty && own.allSatisfy { DiskUsage.isDirectory(path + "/" + $0) && looksGenerated(path + "/" + $0, depth: 1) }
     }
 
-    /// Those a `.gitignore` leaves out: the project itself says they are generated. One `git check-ignore` per project.
-    static func gitIgnored(_ artifacts: [(path: String, project: String)]) async -> Set<String> {
-        let byProject = Dictionary(grouping: artifacts.filter { isInGitRepository($0.project) }, by: \.project)
-        guard !byProject.isEmpty, let git = ToolLocator.usableGit() else { return [] }
-        return Set(await perProject(byProject) { project, artifacts -> [String: Bool] in
-            let listed = await askGit(git, in: project, ["check-ignore", "--"] + artifacts.map(\.path))
-            let ignored = Set(listed.stdout.split(separator: "\n").map(String.init))
-            return Dictionary(artifacts.filter { ignored.contains($0.path) }.map { ($0.path, true) }, uniquingKeysWith: { a, _ in a })
-        }.keys)
+    /// Folders of these repositories that Git does not keep, ignored or never added: the topmost ones, full paths.
+    /// One `git ls-files` per repository; none when Git cannot answer.
+    static func outsideGit(_ repositories: [String]) async -> [String] {
+        guard !repositories.isEmpty, let git = ToolLocator.usableGit() else { return [] }
+        let asked = Dictionary(repositories.map { ($0, [(path: $0, project: $0)]) }, uniquingKeysWith: { a, _ in a })
+        return await perProject(asked) { repository, _ -> [String: Bool] in
+            let listed = await askGit(git, in: repository, ["ls-files", "-z", "--others", "--directory", "--no-empty-directory"])
+            guard listed.ok else { return [:] }
+            let folders = listed.stdout.split(separator: "\0").filter { $0.hasSuffix("/") && $0 != "./" }.map { repository + "/" + $0.dropLast() }
+            return Dictionary(folders.map { ($0, true) }, uniquingKeysWith: { a, _ in a })
+        }.keys.sorted()
     }
 
     /// Folders where coding agents keep their Git worktrees, one checkout (and one node_modules…) per task:
@@ -305,21 +322,49 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
             .contains { DiskUsage.isDirectory($0) && holdsProject($0, depth: depth + 1) }
     }
 
-    /// Depth-first walk that never follows a link and never enters an artifact it found.
-    func walk(_ root: String, context: ScanContext) -> [Found] {
+    /// The project folders to search.
+    static func validRoots(_ context: ScanContext) -> [String] {
+        context.projectRoots.filter { DiskUsage.isDirectory($0) && PathGuard.isValidRoot($0, home: context.home) }
+    }
+
+    func walk(_ root: String, context: ScanContext) -> [Found] { explore(root, context: context).found }
+
+    /// Depth-first walk that never follows a link and never enters an artifact it found. Also gives the Git repositories
+    /// it went through.
+    func explore(_ root: String, context: ScanContext) -> (found: [Found], repositories: [String]) {
         var found: [Found] = []
+        var repositories: [String] = []
+        // Chosen in Xcode's settings: on the Xcode page.
+        let xcodeFolders = Set(XcodeScanner.locations(context).derivedData)
         var stack = [(root, 0)]
         while let (dir, depth) = stack.popLast() {
-            if Task.isCancelled { return found }
+            if Task.isCancelled { break }
             let entries = DiskUsage.entries(dir)
+            if entries.contains(".git") { repositories.append(dir) }
             for name in entries {
                 let path = dir + "/" + name
-                guard !context.isExcluded(path), DiskUsage.isDirectory(path) else { continue }
+                guard !context.isExcluded(path), DiskUsage.isDirectory(path), !xcodeFolders.contains(path) else { continue }
                 let parentName = (dir as NSString).lastPathComponent
                 if let match = ArtifactRules.match(name: name, siblings: entries, inner: { DiskUsage.entries(path) },
                                                    parentName: parentName,
                                                    parentSiblings: { DiskUsage.entries((dir as NSString).deletingLastPathComponent) }) {
+                    // A script's `build` with DerivedData folders beside other files: only those are offered.
+                    if match.safety == .safe, Self.isOrdinaryName(path), depth + 1 < Self.maxDepth, !Self.looksGenerated(path),
+                       DiskUsage.entries(path).contains(where: { BuildSignature.isDerivedData(path + "/" + $0) }) {
+                        stack.append((path, depth + 1))
+                        continue
+                    }
                     found.append(Found(path: path, root: root, match: match))
+                    continue
+                }
+                if name != ".git", BuildSignature.isDerivedData(path) {
+                    found.append(Found(path: path, root: root, match: .init(rule: ArtifactRules.xcodeBuild, safety: .safe,
+                                                                            markerName: "info.plist", markerIsInner: true)))
+                    continue
+                }
+                if BuildSignature.isUnityExport(path, scanRoot: root) {
+                    found.append(Found(path: path, root: root, match: .init(rule: ArtifactRules.unityExport, safety: .review,
+                                                                            markerName: BuildSignature.unityProject, markerIsInner: true)))
                     continue
                 }
                 // Claude Code puts the worktrees it makes for a project in `.claude/worktrees`: nothing else of
@@ -333,7 +378,7 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
                 if depth + 1 < Self.maxDepth { stack.append((path, depth + 1)) }
             }
         }
-        return found
+        return (found, repositories)
     }
 
     private func candidate(for found: Found, context: ScanContext, agentRoots: [String], protection: Protection,
@@ -354,25 +399,26 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         let worktree = Self.isInAgentWorktree(found.path, root: found.root, agentRoots: agentRoots)
         if worktree { badges.insert(String(localized: "Agent worktree"), at: 0) }
         var safety = found.match.safety
-        var method = Candidate.Method.byPolicy
+        // Hand-made changes in Unity's Xcode project exist nowhere else.
+        var method = found.match.markerName == BuildSignature.unityProject ? Candidate.Method.trash : .byPolicy
         var note = found.match.rule.note
         if let reason = protection.note {
             (safety, method, note) = (.review, .none, reason)
         } else {
             if !shipped.isEmpty {
                 // A build folder is otherwise deleted for good, the archives and DMGs in it included.
-                safety = .caution
+                (safety, method) = (.caution, .byPolicy)
                 badges.insert(String(localized: "Holds archives"), at: 0)
                 let names = shipped.prefix(3).joined(separator: ", ")
                     + (shipped.count > 3 ? String(localized: " and \(shipped.count - 3) more") : "")
                 note = String(localized: "Holds \(names): files you may have shipped, which no new build gives back as they were (an archive's dSYMs and an Android mapping.txt read that build's crash reports). Goes to the Trash.")
             }
             if safety == .safe, !proven {
-                safety = .review
-                note += " " + String(localized: "Git does not ignore this folder, and nothing in it shows that a tool made it: look inside first.")
+                (safety, method) = (.review, .trash)
+                note += " " + String(localized: "Nothing in this folder shows that a build tool made it: it may hold your own files. Look inside first. Goes to the Trash.")
             }
             if protection == .unknown {
-                safety = .caution
+                (safety, method) = (.caution, .byPolicy)
                 note += " " + String(localized: "Git could not say whether it tracks files here: goes to the Trash.")
             }
         }
@@ -384,9 +430,13 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
                          roots: [found.root], markers: [marker], lastUsed: lastUsed)
     }
 
-    /// Unity and Unreal keep these folders open while a project is: any running editor blocks them.
+    /// Unity and Unreal keep these folders open while a project is: any running editor blocks them. A running xcodebuild
+    /// blocks the DerivedData folders scripts make: `-derivedDataPath dd` does not say which one it writes in.
     static func engine(of match: ArtifactRules.Match, folder: String) -> AppRef? {
-        if match.markerName == "ProjectSettings" { return AppRef(name: "Unity", processNames: ["Unity"], folders: [folder]) }
+        if match.rule.name == ArtifactRules.xcodeBuild.name, match.markerIsInner {
+            return AppRef(name: "xcodebuild", processNames: ["xcodebuild"], folders: [folder])
+        }
+        if match.markerName == "ProjectSettings" || match.markerName == BuildSignature.unityProject { return AppRef(name: "Unity", processNames: ["Unity"], folders: [folder]) }
         if match.rule.kind == "Unreal" { return AppRef(name: "Unreal Editor", processNames: ["UnrealEditor", "UE4Editor"], folders: [folder]) }
         return nil
     }
@@ -398,11 +448,16 @@ nonisolated struct ProjectArtifactScanner: CategoryScanner {
         return (String(project[..<range.lowerBound]) as NSString).lastPathComponent + " · " + name
     }
 
-    /// The nearest folder holding `.git`, up to the scan root; else the artifact's parent.
+    /// The nearest folder holding `.git`, up to the scan root; else the nearest one holding a project file, or `dir`.
     static func projectRoot(of dir: String, scanRoot: String) -> String {
         var current = dir
         while current.hasPrefix(scanRoot + "/") {
             if DiskUsage.exists(current + "/.git") { return current }
+            current = (current as NSString).deletingLastPathComponent
+        }
+        current = dir
+        while current.hasPrefix(scanRoot + "/") {
+            if LargeFilesScanner.isProject(DiskUsage.entries(current)) { return current }
             current = (current as NSString).deletingLastPathComponent
         }
         return dir

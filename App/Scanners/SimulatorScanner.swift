@@ -84,18 +84,18 @@ nonisolated struct SimulatorScanner: CategoryScanner {
         let cacheCandidates = [
             Candidate(id: "sim.caches", category: category, title: String(localized: "CoreSimulator caches"),
                       paths: [context.path("Library/Developer/CoreSimulator/Caches")], safety: .safe,
-                      group: String(localized: "Caches"),
+                      section: .simCaches,
                       note: String(localized: "Shared caches of the simulators, rebuilt at the next boot."),
                       blockedBy: Self.simulatorApp,
                       roots: [context.path("Library/Developer/CoreSimulator")]),
             Candidate(id: "sim.logs", category: category, title: String(localized: "Simulator logs"),
                       paths: [context.path("Library/Logs/CoreSimulator")], safety: .safe,
-                      group: String(localized: "Caches"), roots: [context.path("Library/Logs")]),
+                      section: .simCaches, roots: [context.path("Library/Logs")]),
             // Parallel testing clones the simulators into their own device set.
             Candidate(id: "sim.testclones", category: category, title: String(localized: "Test clones"),
                       paths: [testDevices], safety: .safe,
                       method: .commands([Self.xcrun(["--set", testDevices, "delete", "all"])]),
-                      group: String(localized: "Simulators"),
+                      section: .simCaches,
                       note: String(localized: "Copies of simulators made by parallel testing. Xcode makes them again at the next parallel test run."),
                       blockedBy: AppRef(name: "Simulator", bundleIDs: ["com.apple.iphonesimulator"], processNames: ["launchd_sim", "xcodebuild"]),
                       roots: [context.path("Library/Developer")]),
@@ -130,30 +130,42 @@ nonisolated struct SimulatorScanner: CategoryScanner {
                           title: String(localized: "Caches inside simulators"),
                           paths: folders.flatMap { folder in DiskUsage.entries(folder).map { folder + "/" + $0 } },
                           safety: .safe, method: .remove,
-                          detail: String(localized: "\(devices) shut-down simulator(s)"), group: String(localized: "Caches"),
+                          detail: String(localized: "\(devices) shut-down simulator(s)"), section: .simCaches,
                           note: String(localized: "Downloaded assets, logs, app caches and temporary files of the simulators that are shut down. Their apps and data stay. Rebuilt when they run again."),
                           blockedBy: Self.simulatorApp,
                           roots: folders)]
     }
 
-    /// Runtimes another one replaces: same runtime identifier, newer build (what `simctl runtime delete --outdated` removes).
+    /// Runtimes another one replaces: same runtime identifier, a newer build that is ready (what `simctl runtime delete
+    /// --outdated` removes).
     static func outdatedRuntimes(_ runtimes: [SimRuntime]) -> Set<String> {
-        let byRuntime = Dictionary(grouping: runtimes.filter { $0.runtimeIdentifier != nil }, by: { $0.runtimeIdentifier! })
-        var outdated: Set<String> = []
-        for group in byRuntime.values where group.count > 1 {
-            // Builds such as `24B5` and `24B119`: numeric parts compare as numbers.
-            let newest = group.max { ($0.build ?? "").compare($1.build ?? "", options: .numeric) == .orderedAscending }
-            outdated.formUnion(group.filter { $0.identifier != newest?.identifier }.map(\.identifier))
-        }
-        return outdated
+        // Builds such as `24B5` and `24B119`: numeric parts compare as numbers.
+        Set(runtimes.filter { runtime in
+            runtimes.contains { other in
+                other.runtimeIdentifier != nil && other.runtimeIdentifier == runtime.runtimeIdentifier && other.state == "Ready"
+                    && (runtime.build ?? "").compare(other.build ?? "", options: .numeric) == .orderedAscending
+            }
+        }.map(\.identifier))
     }
 
-    private func runtimeItems(_ runtimes: [SimRuntime], list: SimDeviceList) -> [Item] {
+    /// simctl can list one disk image twice, once `Ready` and once `Unusable` ("Cryptex Mount Preferred"), at the same
+    /// path. Deleting the second would take the image the first runs on: only the one in use is listed.
+    static func distinctRuntimes(_ runtimes: [SimRuntime]) -> [SimRuntime] {
+        runtimes.filter { runtime in
+            guard let path = runtime.path else { return true }
+            let same = runtimes.filter { $0.path == path }
+            return (same.first { $0.state == "Ready" } ?? same.first)?.identifier == runtime.identifier
+        }
+    }
+
+    func runtimeItems(_ listed: [SimRuntime], list: SimDeviceList) -> [Item] {
+        let runtimes = Self.distinctRuntimes(listed)
         let outdated = Self.outdatedRuntimes(runtimes)
         return runtimes.compactMap { runtime in
             // Another ready image of the same runtime keeps its simulators working when this one goes.
+            // Without both paths, nothing says they are two images (`distinctRuntimes`).
             let twin = runtimes.contains { $0.identifier != runtime.identifier && $0.runtimeIdentifier == runtime.runtimeIdentifier
-                && $0.runtimeIdentifier != nil && $0.state == "Ready" }
+                && $0.runtimeIdentifier != nil && $0.state == "Ready" && $0.path != nil && runtime.path != nil }
             let devices = twin ? [] : list.devices[runtime.runtimeIdentifier ?? ""] ?? []
             let booted = devices.filter(\.isBooted)
             var badges: [String] = []
@@ -172,11 +184,13 @@ nonisolated struct SimulatorScanner: CategoryScanner {
                 note += " " + String(localized: "This runtime exists only for the device models that need it.")
             }
             let commands = booted.map { Self.xcrun(["shutdown", $0.udid]) } + [Self.xcrun(["runtime", "delete", runtime.identifier])]
+            let section = devices.isEmpty ? ItemSection.simUnusedRuntimes : .simRuntimes
             let title = "\(runtime.platformName) \(runtime.version ?? "?")" + (runtime.build.map { " (\($0))" } ?? "")
             var item = Item(id: "sim.runtime:\(runtime.identifier)", category: category, title: title,
-                            detail: runtime.runtimeIdentifier ?? runtime.identifier, group: String(localized: "Runtimes"),
+                            detail: runtime.runtimeIdentifier ?? runtime.identifier, group: section.title, section: section,
                             size: runtime.sizeBytes ?? 0, lastUsed: Dates.parseISO(runtime.lastUsedAt),
-                            safety: unusable ? .safe : devices.isEmpty ? .review : .caution,
+                            // Any runtime takes gigabytes to download again: Safe only when a ready copy of it stays.
+                            safety: unusable && twin ? .safe : devices.isEmpty ? .review : .caution,
                             action: runtime.deletable == false ? .none : .run(commands), note: note, badges: badges)
             item.locations = [runtime.path].compactMap { $0 }
             return item
@@ -199,7 +213,7 @@ nonisolated struct SimulatorScanner: CategoryScanner {
         device.dataPath.map { ($0 as NSString).deletingLastPathComponent }
     }
 
-    private func deviceItems(_ list: SimDeviceList, context: ScanContext) -> [Item] {
+    func deviceItems(_ list: SimDeviceList, context: ScanContext) -> [Item] {
         let all = list.devices.flatMap { runtime, devices in devices.map { (runtime, $0) } }
         let unavailable = all.filter { $0.1.isAvailable == false }
         var items: [Item] = []
@@ -208,7 +222,7 @@ nonisolated struct SimulatorScanner: CategoryScanner {
             var item = Item(id: "sim.unavailable", category: category,
                             title: String(localized: "Unavailable simulators (\(unavailable.count))"),
                             detail: unavailable.map(\.1.name).sorted().joined(separator: ", "),
-                            group: String(localized: "Simulators"), size: size, safety: .review,
+                            group: ItemSection.simBroken.title, section: .simBroken, size: size, safety: .review,
                             action: .run([Self.xcrun(["delete", "unavailable"])]),
                             note: String(localized: "Their runtime is gone: they cannot boot. Installed again, it would bring them back with their apps and data."))
             item.locations = unavailable.compactMap { Self.deviceFolder($0.1) }
@@ -217,12 +231,11 @@ nonisolated struct SimulatorScanner: CategoryScanner {
         for (runtime, device) in all where device.isAvailable != false {
             let size = (device.dataPathSize ?? 0) + (device.logPathSize ?? 0)
             var badges: [String] = []
-            if device.isSimslim { badges.append("simslim") }
             if device.isBooted { badges.append(String(localized: "Running")) }
             let commands = (device.isBooted ? [Self.xcrun(["shutdown", device.udid])] : []) + [Self.xcrun(["delete", device.udid])]
-            let version = Self.runtimeLabel(runtime)
+            let section = device.isSimslim ? ItemSection.simDedicated : .simDevices
             var item = Item(id: "sim.device:\(device.udid)", category: category, title: device.name,
-                            detail: "\(version) · \(device.udid)", group: String(localized: "Simulators"),
+                            detail: Self.runtimeLabel(runtime), group: section.title, section: section,
                             size: size, lastUsed: Dates.parseISO(device.lastUsedAt),
                             safety: device.isSimslim || device.isBooted ? .caution : .review,
                             action: .run(commands),

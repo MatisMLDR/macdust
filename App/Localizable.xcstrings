@@ -64,6 +64,16 @@
         }
       }
     },
+    "%@ in use": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ utilisés"
+          }
+        }
+      }
+    },
     "%@ is shared with files elsewhere (hard links or APFS clones) and stays on disk.": {
       "localizations": {
         "fr": {
@@ -80,6 +90,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Serveurs de langage de %@"
+          }
+        }
+      }
+    },
+    "%@ more after a restart": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de plus après un redémarrage"
           }
         }
       }
@@ -275,12 +295,32 @@
         }
       }
     },
+    "%lld deleted file(s) still open": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fichier(s) supprimé(s) encore ouvert(s)"
+          }
+        }
+      }
+    },
     "%lld download(s) in Downloads": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld téléchargement(s) dans Téléchargements"
+          }
+        }
+      }
+    },
+    "%lld file(s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fichier(s)"
           }
         }
       }
@@ -501,6 +541,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld simulateur(s) éteint(s)"
+          }
+        }
+      }
+    },
+    "%lld small files and folders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld petits fichiers et dossiers"
           }
         }
       }
@@ -835,6 +885,16 @@
         }
       }
     },
+    "All sections": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les sections"
+          }
+        }
+      }
+    },
     "An iMovie library. In iMovie, Settings › Delete Render Files, then delete the events you no longer need.": {
       "localizations": {
         "fr": {
@@ -1078,16 +1138,6 @@
         }
       }
     },
-    "Archives": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archives"
-          }
-        }
-      }
-    },
     "Archives kept after installing Node versions.": {
       "localizations": {
         "fr": {
@@ -1134,6 +1184,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatique (macOS)"
+          }
+        }
+      }
+    },
+    "Better keep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mieux vaut garder"
           }
         }
       }
@@ -1188,16 +1248,6 @@
         }
       }
     },
-    "Build data (DerivedData)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Données de build (DerivedData)"
-          }
-        }
-      }
-    },
     "Build output": {
       "localizations": {
         "fr": {
@@ -1234,6 +1284,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Builds"
+          }
+        }
+      }
+    },
+    "Builds of projects you deleted or moved. Nothing uses them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Builds de projets que tu as supprimés ou déplacés. Plus rien ne s'en sert."
+          }
+        }
+      }
+    },
+    "Builds of your projects": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Builds de tes projets"
           }
         }
       }
@@ -1294,6 +1364,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caches"
+          }
+        }
+      }
+    },
+    "Caches and logs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches et logs"
           }
         }
       }
@@ -1418,6 +1498,16 @@
         }
       }
     },
+    "Caution: may hold data that cannot be rebuilt": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prudence : peut contenir des données impossibles à recréer"
+          }
+        }
+      }
+    },
     "Check": {
       "localizations": {
         "fr": {
@@ -1488,6 +1578,16 @@
         }
       }
     },
+    "Claude Code finished tasks": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tâches finies de Claude Code"
+          }
+        }
+      }
+    },
     "Claude Code transcripts": {
       "localizations": {
         "fr": {
@@ -1538,6 +1638,16 @@
         }
       }
     },
+    "Clean all of these": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyer toute cette partie"
+          }
+        }
+      }
+    },
     "Clean this item too": {
       "localizations": {
         "fr": {
@@ -1558,12 +1668,12 @@
         }
       }
     },
-    "Click the bubble to check or uncheck the whole group. Each project has its own line in the list.": {
+    "Click the bubble to check or uncheck all of it, or pick in the list.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique sur la bulle pour cocher ou décocher tout le groupe. Chaque projet a sa propre ligne dans la liste."
+            "value": "Clique sur la bulle pour tout cocher ou décocher, ou choisis dans la liste."
           }
         }
       }
@@ -1698,16 +1808,6 @@
         }
       }
     },
-    "Commands run": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commandes lancées"
-          }
-        }
-      }
-    },
     "Compilation cache": {
       "localizations": {
         "fr": {
@@ -1734,16 +1834,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compile les shaders Metal (fichiers .metal). Une app qui en contient ne compile plus tant qu'il n'est pas retéléchargé (Xcode > Réglages > Composants, ou xcodebuild -downloadComponent metaltoolchain)."
-          }
-        }
-      }
-    },
-    "Components": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Composants"
           }
         }
       }
@@ -1794,6 +1884,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conteneurs d'apps supprimées"
+          }
+        }
+      }
+    },
+    "Copied from each device you plugged in. Delete those of devices you no longer have: the others come back when plugged in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copié depuis chaque appareil branché. Supprime ceux des appareils que tu n'as plus : les autres reviennent au prochain branchement."
           }
         }
       }
@@ -1938,12 +2038,42 @@
         }
       }
     },
+    "Deleted files still open": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers supprimés encore ouverts"
+          }
+        }
+      }
+    },
     "Deleted for good": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Supprimés définitivement"
+          }
+        }
+      }
+    },
+    "Deleted projects": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projets disparus"
+          }
+        }
+      }
+    },
+    "Deleted, but a running app still uses them. Quitting it gives the space back too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimés, mais une app ouverte s'en sert encore. La quitter rend aussi la place."
           }
         }
       }
@@ -2038,22 +2168,22 @@
         }
       }
     },
+    "Device logs, unsaved Instruments recordings and exported products. Delete them if you no longer need them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs des appareils, enregistrements Instruments non sauvegardés et produits exportés. Supprime-les si tu n'en as plus besoin."
+          }
+        }
+      }
+    },
     "Device software": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Logiciels d'appareils"
-          }
-        }
-      }
-    },
-    "Device support": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Support des appareils"
           }
         }
       }
@@ -2458,6 +2588,16 @@
         }
       }
     },
+    "Downloaded components": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Composants téléchargés"
+          }
+        }
+      }
+    },
     "Downloaded episodes. In Podcasts, open Downloaded and remove those you listened to.": {
       "localizations": {
         "fr": {
@@ -2544,6 +2684,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Doublons dans Téléchargements"
+          }
+        }
+      }
+    },
+    "Each one holds its apps and their data. Delete those you no longer open: Xcode can create a new, empty one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chacun contient ses apps et leurs données. Supprime ceux que tu n'ouvres plus : Xcode peut en recréer un, vide."
+          }
+        }
+      }
+    },
+    "Earlier builds of your apps. Keep any that is live on the App Store or TestFlight: its crash reports need it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens builds de tes apps. Garde ceux en ligne sur l'App Store ou TestFlight : leurs rapports de plantage en ont besoin."
           }
         }
       }
@@ -2638,6 +2798,16 @@
         }
       }
     },
+    "Everything you checked, on every page: review and clean it (⌘↩)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que tu as coché, sur toutes les pages : vérifier et nettoyer (⌘↩)"
+          }
+        }
+      }
+    },
     "Expo Go builds, apps and templates, downloaded again by Expo when it needs them.": {
       "localizations": {
         "fr": {
@@ -2684,6 +2854,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Échec"
+          }
+        }
+      }
+    },
+    "Files of macOS and your apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers de macOS et de tes apps"
           }
         }
       }
@@ -2798,12 +2978,12 @@
         }
       }
     },
-    "Git does not ignore this folder, and nothing in it shows that a tool made it: look inside first.": {
+    "Git does not keep this folder: it may be your only copy. MacDust only shows where it is. Copy what matters to another disk before you delete it in the Finder.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Git n'ignore pas ce dossier, et rien dedans ne montre qu'un outil l'a créé : regarde d'abord dedans."
+            "value": "Git ne garde pas ce dossier : c'est peut-être ta seule copie. MacDust montre seulement où il est. Copie ce qui compte sur un autre disque avant de le supprimer dans le Finder."
           }
         }
       }
@@ -2834,6 +3014,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modules Go"
+          }
+        }
+      }
+    },
+    "Gone after a restart": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacé au redémarrage"
           }
         }
       }
@@ -2884,6 +3074,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache de Hex"
+          }
+        }
+      }
+    },
+    "Hide the list": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer la liste"
           }
         }
       }
@@ -3378,6 +3578,16 @@
         }
       }
     },
+    "Latest archives": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernières archives"
+          }
+        }
+      }
+    },
     "Launcher web cache, logs and crash reports": {
       "localizations": {
         "fr": {
@@ -3394,6 +3604,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couches gardées pour accélérer docker build. Le prochain build sera plus lent."
+          }
+        }
+      }
+    },
+    "Leave all of these out": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne rien nettoyer dans cette partie"
           }
         }
       }
@@ -3448,6 +3668,16 @@
         }
       }
     },
+    "Less than %@ each": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moins de %@ chacun"
+          }
+        }
+      }
+    },
     "Lima downloads": {
       "localizations": {
         "fr": {
@@ -3494,6 +3724,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logs"
+          }
+        }
+      }
+    },
+    "Logs and exports": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs et exports"
           }
         }
       }
@@ -3571,6 +3811,16 @@
         }
       }
     },
+    "Made by simslim for one project, with its app and data. Delete one only when its project is over.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créés par simslim pour un projet, avec son app et ses données. N'en supprime un que si son projet est terminé."
+          }
+        }
+      }
+    },
     "Mail": {
       "localizations": {
         "fr": {
@@ -3627,6 +3877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mémoire"
+          }
+        }
+      }
+    },
+    "Memory that no longer fits in RAM, written to disk. Quitting big apps can shrink it too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mémoire qui ne tient plus dans la RAM, écrite sur le disque. Quitter de grosses apps peut aussi la réduire."
           }
         }
       }
@@ -3871,6 +4131,16 @@
         }
       }
     },
+    "No simulator uses these iOS, watchOS… versions. To test on one again, you will have to download it (several GB).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun simulateur n'utilise ces versions d'iOS, watchOS… Pour tester dessus à nouveau, il faudra les retélécharger (plusieurs Go)."
+          }
+        }
+      }
+    },
     "Node dependencies": {
       "localizations": {
         "fr": {
@@ -4087,6 +4357,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien n'a encore été nettoyé"
+          }
+        }
+      }
+    },
+    "Nothing here is checked for you: pick in the list if you are sure.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'est coché pour toi ici : choisis dans la liste si tu es sûr de toi."
+          }
+        }
+      }
+    },
+    "Nothing in this folder shows that a build tool made it: it may hold your own files. Look inside first. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien dans ce dossier ne montre qu'un outil de build l'a créé : il peut contenir tes propres fichiers. Regarde dedans d'abord. Va dans la Corbeille."
           }
         }
       }
@@ -4327,6 +4617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anciennes versions, téléchargements et logs"
+          }
+        }
+      }
+    },
+    "Older archives": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciennes archives"
           }
         }
       }
@@ -4591,6 +4891,16 @@
         }
       }
     },
+    "Parts of Xcode some apps need to build. If yours do, Xcode will have to download them again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morceaux d'Xcode dont certaines apps ont besoin pour compiler. Si c'est le cas des tiennes, Xcode devra les retélécharger."
+          }
+        }
+      }
+    },
     "Perl modules unpacked to build them. Installed modules and downloaded sources stay.": {
       "localizations": {
         "fr": {
@@ -4717,6 +5027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dossiers de projets"
+          }
+        }
+      }
+    },
+    "Project folders outside Git": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossiers de projet hors Git"
           }
         }
       }
@@ -5131,6 +5451,16 @@
         }
       }
     },
+    "Restart your Mac to free %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarre ton Mac pour libérer %@"
+          }
+        }
+      }
+    },
     "Review and clean…": {
       "localizations": {
         "fr": {
@@ -5207,16 +5537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lancée : arrête-la d'abord."
-          }
-        }
-      }
-    },
-    "Runtimes": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runtimes"
           }
         }
       }
@@ -5531,6 +5851,26 @@
         }
       }
     },
+    "Simulators made for one app": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs dédiés à une app"
+          }
+        }
+      }
+    },
+    "Simulators that no longer start": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulateurs qui ne démarrent plus"
+          }
+        }
+      }
+    },
     "Simulators that run SwiftUI previews. Xcode makes them again at the next preview.": {
       "localizations": {
         "fr": {
@@ -5731,6 +6071,36 @@
         }
       }
     },
+    "Support for your devices": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support de tes appareils"
+          }
+        }
+      }
+    },
+    "Swap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap"
+          }
+        }
+      }
+    },
+    "Swap and temporary files: macOS empties them when it starts.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap et fichiers temporaires : macOS les vide au démarrage."
+          }
+        }
+      }
+    },
     "SwiftPM build": {
       "localizations": {
         "fr": {
@@ -5791,12 +6161,52 @@
         }
       }
     },
+    "System versions in use": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versions du système utilisées"
+          }
+        }
+      }
+    },
     "Tart image cache": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Cache d'images de Tart"
+          }
+        }
+      }
+    },
+    "Task finished %lld days ago": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tâche finie il y a %lld jours"
+          }
+        }
+      }
+    },
+    "Temporary files": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers temporaires"
+          }
+        }
+      }
+    },
+    "Temporary files of the simulators. Your simulators, their apps and their data stay.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers temporaires des simulateurs. Tes simulateurs, leurs apps et leurs données restent."
           }
         }
       }
@@ -5881,6 +6291,26 @@
         }
       }
     },
+    "The iOS, watchOS… versions your simulators run on. Without one, its simulators no longer start.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les versions d'iOS, watchOS… sur lesquelles tournent tes simulateurs. Sans elles, ils ne démarrent plus."
+          }
+        }
+      }
+    },
+    "The last build you archived for each app. Its crash reports cannot be read without it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dernier build archivé de chaque app. Sans lui, ses rapports de plantage sont illisibles."
+          }
+        }
+      }
+    },
     "The launcher's web cache, and logs and crash reports older than a week. Worlds, saves and mods stay.": {
       "localizations": {
         "fr": {
@@ -5937,6 +6367,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leur runtime a disparu : ils ne peuvent pas démarrer. Réinstallé, il les ferait revenir avec leurs apps et données."
+          }
+        }
+      }
+    },
+    "Their system version was removed. Delete them, unless you plan to install it again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leur version du système a été supprimée. Supprime-les, sauf si tu comptes la réinstaller."
+          }
+        }
+      }
+    },
+    "These files are deleted, but this program still uses them. Quit it, or restart, to get the space back.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ces fichiers sont supprimés, mais ce programme s'en sert encore. Quitte-le, ou redémarre, pour récupérer la place."
           }
         }
       }
@@ -6091,6 +6541,16 @@
         }
       }
     },
+    "Unity's Xcode project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projet Xcode de Unity"
+          }
+        }
+      }
+    },
     "Unreal derived data": {
       "localizations": {
         "fr": {
@@ -6201,6 +6661,26 @@
         }
       }
     },
+    "Unused system versions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versions du système inutilisées"
+          }
+        }
+      }
+    },
+    "Up to you": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À toi de voir"
+          }
+        }
+      }
+    },
     "Updated %@": {
       "localizations": {
         "fr": {
@@ -6277,6 +6757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utilisé : %@ · récupérable ici : %@ · sélectionné : %@"
+          }
+        }
+      }
+    },
+    "Versions of Xcode other than the one in use. Keep one only if a project still needs it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versions d'Xcode autres que celle utilisée. N'en garde une que si un projet en a encore besoin."
           }
         }
       }
@@ -6381,6 +6871,26 @@
         }
       }
     },
+    "What Claude Code left in the working folder of this background task: copies of projects, builds, captures… Its conversation stays. Move out what you want to keep. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que Claude Code a laissé dans le dossier de travail de cette tâche en arrière-plan : copies de projets, builds, captures… Sa conversation reste. Déplace ce que tu veux garder. Va dans la Corbeille."
+          }
+        }
+      }
+    },
+    "What a restart frees by itself: swap and temporary files.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qu'un redémarrage libère tout seul : le swap et les fichiers temporaires."
+          }
+        }
+      }
+    },
     "What sites and web apps saved to work offline. Most download it again when you open them online; what you chose to keep offline in one of them goes too.": {
       "localizations": {
         "fr": {
@@ -6397,6 +6907,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce que le conteneur a écrit hors de ses volumes est perdu. Son image et ses volumes restent ; docker compose up le recrée."
+          }
+        }
+      }
+    },
+    "Working files in macOS's temporary folders. If you put something of yours there, move it before you restart.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers de travail dans les dossiers temporaires de macOS. Si tu y as mis quelque chose à toi, déplace-le avant de redémarrer."
+          }
+        }
+      }
+    },
+    "Working files of Xcode and the compiler, made again when needed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers de travail d'Xcode et du compilateur, recréés au besoin."
+          }
+        }
+      }
+    },
+    "Written again by Unity's next iOS build. Changes made in Xcode are only here. Goes to the Trash.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unity le réécrit au prochain build iOS. Les changements faits dans Xcode ne sont qu'ici. Va dans la Corbeille."
           }
         }
       }
@@ -6434,12 +6974,32 @@
         }
       }
     },
+    "Xcode makes them again by itself (DerivedData). The next build just takes longer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xcode les refait tout seul (DerivedData). Le prochain build prend juste plus de temps."
+          }
+        }
+      }
+    },
     "Xcode rebuilds it at the next build.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Xcode le recrée au prochain build."
+          }
+        }
+      }
+    },
+    "You can delete": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux supprimer"
           }
         }
       }
@@ -6510,6 +7070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tes photos. Dans Photos, Réglages › iCloud, choisis Optimiser le stockage du Mac, et vide Suppressions récentes."
+          }
+        }
+      }
+    },
+    "Your simulators": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes simulateurs"
           }
         }
       }
@@ -6604,12 +7174,32 @@
         }
       }
     },
+    "macOS empties this folder at every restart, and deletes what was not used for 3 days. Move out what you want to keep.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS vide ce dossier à chaque redémarrage, et y supprime ce qui n'a pas servi depuis 3 jours. Sors-en ce que tu veux garder."
+          }
+        }
+      }
+    },
     "macOS installers": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Installeurs de macOS"
+          }
+        }
+      }
+    },
+    "macOS writes to disk the memory that no longer fits in RAM. A restart empties it, then it fills again as you open apps. Quitting big apps can shrink it before that.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS écrit sur le disque la mémoire qui ne tient plus dans la RAM. Un redémarrage la vide, puis elle se remplit à nouveau quand tu ouvres des apps. Quitter de grosses apps peut la réduire avant."
           }
         }
       }
@@ -6800,6 +7390,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache de xcodebuild"
+          }
+        }
+      }
+    },
+    "· %lld checked": {
+      "localizations": {
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld coché"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld cochés"
+                }
+              }
+            }
           }
         }
       }

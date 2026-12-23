@@ -53,7 +53,8 @@ struct MacDustChecks {
             ("xcodeChecks", xcodeChecks), ("dockerDetails", dockerDetails), ("liveCleanup", liveCleanup), ("fromMole", fromMole),
             ("forEveryone", forEveryone), ("safetyAudit", safetyAudit), ("safeMeansSafe", safeMeansSafe), ("dataInGenerated", dataInGenerated),
             ("largeFiles", largeFiles),
-            ("applications", applications), ("safeOnly", safeOnly),
+            ("applications", applications), ("safeOnly", safeOnly), ("sections", sections), ("temporary", temporary),
+            ("reviewList", reviewList), ("buildSignatures", buildSignatures), ("finishedJobs", finishedJobs), ("outsideGit", outsideGit),
         ]
         let shard = (ProcessInfo.processInfo.environment["MACDUST_SHARD"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
         let (part, parts) = shard.count == 2 && shard[1] > 0 ? (shard[0], shard[1]) : (1, 1)
@@ -418,6 +419,27 @@ struct MacDustChecks {
             || $0.contains("/Documents/") || $0.contains("/Downloads/") || $0.contains("/.cache/")
             || $0.contains("/.vscode/") }, "nothing else: \(paths)")
         check(found.count == 6, "six models found: \(paths)")
+
+        // One model saved part by part is one item, with or without an index file; ComfyUI's folders of many models are not.
+        let flux = home + "/AI/pipelines/flux", bare = home + "/AI/pipelines/bare", noted = home + "/AI/pipelines/noted", comfy = home + "/AI/ComfyUI/models"
+        for part in ["transformer", "text_encoder", "vae"] {
+            for pipeline in [flux, bare, noted] {
+                write(pipeline + "/\(part)/model.safetensors.index.json")
+                write(pipeline + "/\(part)/0.safetensors", bytes: big)
+            }
+            write(comfy + "/\(part)/\(part).safetensors", bytes: big)
+        }
+        write(flux + "/mflux_model.json")
+        write(flux + "/tokenizer/chat_template.jinja")
+        write(noted + "/model_index.json")
+        write(noted + "/outputs/cat.psd")
+        let pipelines = await ModelFinder.find(ScanContext(home: home), claimed: places.claimed, minFileSize: min)
+            .filter { $0.path.hasPrefix(home + "/AI/pipelines/") || $0.path.hasPrefix(comfy) }
+        check(pipelines.first { $0.path == flux } == ModelFinder.Found(path: flux, kind: .folder)
+              && pipelines.first { $0.path == bare } == ModelFinder.Found(path: bare, kind: .folder), "a pipeline goes whole: \(pipelines)")
+        check(pipelines.first { $0.path == noted }?.weights == ["text_encoder", "transformer", "vae"].map { noted + "/" + $0 },
+              "a pipeline beside the user's files: its parts together, and only them")
+        check(pipelines.filter { $0.path.hasPrefix(comfy) }.map(\.kind) == [.file, .file, .file] && pipelines.count == 6, "ComfyUI's models stay apart")
         let withAccess = await ModelFinder.find(ScanContext(home: home, fullDiskAccess: true), claimed: places.claimed, minFileSize: min)
         check(withAccess.contains { $0.path == home + "/Downloads/model.gguf" }, "Downloads with Full Disk Access")
         let excluded = await ModelFinder.find(ScanContext(home: home, excludedPaths: [home + "/AI"]), claimed: places.claimed,
@@ -838,6 +860,138 @@ struct MacDustChecks {
         let app = items.first { $0.id == "xcode.derived:App-abcdefghijklmnopqrstu" }
         check(app?.note?.hasPrefix("Build ") == true && app?.note?.contains("Index") == true
               && (app?.size ?? 0) >= 5_000_000, "DerivedData split by part: \(app?.note ?? "none")")
+    }
+
+    /// The Xcode and Simulators pages: every item in a section, and "You can delete" true for all it covers.
+    static func sections() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let xcode = home + "/Library/Developer/Xcode"
+        func plist(_ path: String, _ content: [String: Any]) {
+            mkdir((path as NSString).deletingLastPathComponent)
+            (content as NSDictionary).write(toFile: path, atomically: true)
+        }
+        func derived(_ name: String, workspace: String?) {
+            write(xcode + "/DerivedData/\(name)/Build/app.o", bytes: 2_000_000)
+            if let workspace { plist(xcode + "/DerivedData/\(name)/info.plist", ["WorkspacePath": workspace]) }
+        }
+        write(home + "/Code/Here.xcodeproj/project.pbxproj")
+        derived("Here-abcdefghijklmnopqrstu", workspace: home + "/Code/Here.xcodeproj")
+        derived("Gone-abcdefghijklmnopqrstu", workspace: home + "/Code/Gone.xcodeproj")
+        derived("ModuleCache.noindex", workspace: nil)
+        func archive(_ file: String, name: String, id: String?, version: String, build: String, day: Double?) {
+            let path = xcode + "/Archives/2026-12-01/\(file).xcarchive"
+            write(path + "/dSYMs/app", bytes: 2_000_000)
+            var app = ["CFBundleShortVersionString": version, "CFBundleVersion": build]
+            app["CFBundleIdentifier"] = id
+            var info: [String: Any] = ["Name": name, "ApplicationProperties": app]
+            info["CreationDate"] = day.map { Date(timeIntervalSince1970: $0 * 86_400) }
+            plist(path + "/Info.plist", info)
+        }
+        archive("Game 1.0 (1)", name: "Unity-iPhone", id: "com.x.game", version: "1.0", build: "1", day: 1)
+        archive("Game 1.0 (2)", name: "Unity-iPhone", id: "com.x.game", version: "1.0", build: "2", day: 2)
+        archive("Other 1.0 (1)", name: "Unity-iPhone", id: "com.x.other", version: "1.0", build: "1", day: 1)
+        archive("Note 1-12-2026 10.00", name: "Note", id: "com.x.note", version: "2.0", build: "7", day: 5)
+        archive("NoteMac", name: "NoteMac", id: "com.x.note", version: "2.0", build: "7", day: 4)
+        archive("Note undated", name: "Note", id: "com.x.note", version: "1.0", build: "1", day: nil)
+        archive("Unknown", name: "Unknown", id: nil, version: "1.0", build: "1", day: 1)
+        write(xcode + "/iOS DeviceSupport/iPhone16,2 27.2 (24B119)/Symbols/x", bytes: 2_000_000)
+        write(xcode + "/DeviceLogs/a.ips", bytes: 2_000_000)
+        write(xcode + "/Products/App.ipa", bytes: 2_000_000)
+        write(home + "/Library/Caches/com.apple.dt.Xcode/x", bytes: 2_000_000)
+        let items = await XcodeScanner().scan(ScanContext(home: home)).items
+        func title(_ section: ItemSection) -> [String] { items.filter { $0.section == section }.map(\.title).sorted() }
+        check(title(.xcodeGone) == ["Gone"] && title(.xcodeBuilds) == ["Here"], "builds of deleted projects apart: \(title(.xcodeGone))")
+        check(title(.xcodeArchives) == ["Game 1.0 (2)", "Note 1.0 (1)", "Note 2.0 (7)", "NoteMac 2.0 (7)", "Other 1.0 (1)", "Unknown 1.0 (1)"],
+              "latest archives: \(title(.xcodeArchives))")
+        check(title(.xcodeOldArchives) == ["Game 1.0 (1)"], "older archives: \(title(.xcodeOldArchives))")
+        check(items.filter { $0.section == .xcodeLogs }.count == 2, "device logs and exported products are not caches")
+
+        // Simulators: one image listed twice, an older build, a watchOS nobody uses.
+        func runtime(_ id: String, _ build: String, _ runtime: String, _ state: String, path: String?) -> SimRuntime {
+            let path = path.map { #","path":"\#($0)""# } ?? ""
+            let json = #"{"identifier":"\#(id)","build":"\#(build)","version":"27.2","runtimeIdentifier":"\#(runtime)","state":"\#(state)","sizeBytes":9\#(path)}"#
+            return try! JSONDecoder().decode(SimRuntime.self, from: Data(json.utf8))
+        }
+        let devices = #"{"devices":{"iOS-27-2":[{"udid":"A","name":"iPhone","state":"Shutdown","isAvailable":true},{"udid":"B","name":"App slim","state":"Shutdown","isAvailable":true},{"udid":"C","name":"Old","state":"Shutdown","isAvailable":false}]}}"#
+        let list = try! JSONDecoder().decode(SimDeviceList.self, from: Data(devices.utf8))
+        let scanner = SimulatorScanner()
+        let same = scanner.runtimeItems([runtime("R1", "24B8", "iOS-27-2", "Unusable", path: "/a"), runtime("R2", "24B8", "iOS-27-2", "Ready", path: "/a"),
+                                         runtime("W", "24S1", "watchOS-27-2", "Ready", path: "/w")], list: list)
+        check(same.map(\.id) == ["sim.runtime:R2", "sim.runtime:W"], "an image listed twice shows once, as the one in use: \(same.map(\.id))")
+        check(same.map(\.section) == [.simRuntimes, .simUnusedRuntimes] && same.map(\.safety) == [.caution, .review] && same[0].badges.isEmpty,
+              "the image in use is neither safe nor outdated: \(same.map(\.badges))")
+        let two = scanner.runtimeItems([runtime("R1", "24B8", "iOS-27-2", "Unusable", path: "/a"), runtime("R2", "24B8", "iOS-27-2", "Ready", path: "/b")], list: list)
+        check(two.map(\.safety) == [.safe, .caution], "an unusable image beside another one that works is safe")
+        let unknown = scanner.runtimeItems([runtime("R1", "24B8", "iOS-27-2", "Unusable", path: nil), runtime("R2", "24B8", "iOS-27-2", "Ready", path: nil)], list: list)
+        check(!unknown.contains { $0.safety == .safe }, "without paths, two entries may be one image: not safe")
+        let alone = scanner.runtimeItems([runtime("R1", "24B8", "tvOS-27-2", "Unusable", path: "/a")], list: list)
+        check(alone.map(\.safety) == [.review], "an unusable runtime with no other copy is not safe")
+        let simulators = scanner.deviceItems(list, context: ScanContext(home: home))
+        check(Set(simulators.compactMap(\.section)) == [.simDevices, .simDedicated, .simBroken] && simulators.count == 3, "simulators by section")
+
+        for item in items + same + two + simulators {
+            check(item.section != nil && item.group == item.section?.title, "\(item.id) has a section")
+            check(item.section?.verdict != .remove || item.safety == .safe, "\(item.id): \"You can delete\" holds safe items only")
+        }
+        let split = ItemSection.split(items + same)
+        check(split?.map(\.section.verdict.rawValue) == split?.map(\.section.verdict.rawValue).sorted(), "what can go comes first")
+        check(split?.flatMap(\.items).count == items.count + same.count, "no item is lost")
+        var stray = same[0]
+        stray.section = nil
+        check(ItemSection.split(items + [stray]) == nil && ItemSection.split([]) == nil, "an item without a section: a plain list")
+        check(Set(ItemSection.allCases.map(\.title)).count >= ItemSection.allCases.count - 1, "section titles tell them apart")
+    }
+
+    /// Temporary files: what a restart frees, shown and never cleaned.
+    static func temporary() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        for name in ["swapfile0", "swapfile12", "swapfile", "swapfile1.old", "sleepimage"] { write(home + "/VM/\(name)", bytes: 2_000_000) }
+        check(TemporaryScanner.swapFiles(prefix: home + "/VM/swapfile") == [home + "/VM/swapfile0", home + "/VM/swapfile12"], "swap files are numbered")
+        check(TemporaryScanner.swapFiles(prefix: home + "/none/swapfile").isEmpty, "no swap folder")
+        check(TemporaryScanner.kernelSwapPrefix()?.hasPrefix("/") == true, "the kernel names its swap files")
+        check(TemporaryScanner.swapInUse() != nil, "the kernel gives the swap in use")
+
+        write(home + "/tmp/claude-501/a", bytes: 25_000_000)
+        write(home + "/tmp/tool/b", bytes: 22_000_000)
+        write(home + "/T/com.apple.somethingd/c", bytes: 21_000_000)
+        for index in 1...3 { write(home + "/T/tmp\(index)", bytes: 1_000_000) }
+        write(home + "/Kept/big", bytes: 30_000_000)
+        try? FileManager.default.createSymbolicLink(atPath: home + "/T/link", withDestinationPath: home + "/Kept")
+        let holders = [TemporaryScanner.Holder(path: "/Applications/Big.app", name: "Big", bytes: 90_000_000, count: 2),
+                       TemporaryScanner.Holder(path: "/usr/bin/small", name: "small", bytes: 1_000_000, count: 1)]
+        let scanner = TemporaryScanner(swapPrefix: home + "/VM/swapfile", folders: [home + "/tmp", home + "/T", home + "/missing"], holders: { holders })
+        let items = await scanner.scan(ScanContext(home: home)).items
+        func titles(_ section: ItemSection) -> [String] { items.filter { $0.section == section }.map(\.title).sorted() }
+        check(titles(.tempFiles) == ["3 small files and folders", "Claude Code", "macOS · somethingd", "tool"], "temporary files: \(titles(.tempFiles))")
+        check(titles(.tempOpen) == ["Big"], "small deleted files are left out: \(titles(.tempOpen))")
+        let swap = items.first { $0.section == .tempSwap }
+        check((4_000_000...4_100_000).contains(swap?.size ?? 0) && swap?.locations.count == 2, "swap weighs its files: \(swap?.size ?? 0)")
+        check(items.reduce(0) { $0 + $1.size } < 170_000_000, "a link in a temporary folder is not followed")
+        check(items.allSatisfy { !$0.action.isActionable && !$0.isSafeToClean && $0.section?.verdict == .restart }, "nothing temporary is ever cleaned")
+        check(Set(items.map(\.id)).count == items.count && ItemSection.split(items)?.count == 3, "three sections, no item twice")
+        check(ScanStore.visible(items, ignored: [], neverTouch: [], safeOnly: true).isEmpty, "Safe only hides them")
+        check(TemporaryScanner(swapPrefix: nil, folders: [], holders: { [] }).category == .temporary, "no swap, no folder")
+        let real = TemporaryScanner().folders
+        check(real.first == "/private/tmp" && real.count == 2 && real[1].hasSuffix("/T"), "only the folders macOS empties: \(real)")
+
+        func title(_ name: String) -> String { TemporaryScanner.title(of: name) { $0 == "com.x.App" ? "App" : nil } }
+        check(title("com.x.App") == "App" && title("com.x.Other") == "com.x.Other", "an installed app gives its name")
+        check(title("claude-host-501") == "claude-host-501" && title("tmp.fWyslV") == "tmp.fWyslV", "other names stay as they are")
+
+        // A deleted file this process still holds.
+        write(home + "/held", bytes: 30_000_000)
+        let handle = FileHandle(forReadingAtPath: home + "/held")
+        let id = DiskUsage.info(home + "/held")?.id
+        func held() -> Int64 { LibProc.openFiles(of: getpid()).filter { $0.id == id && $0.links == 0 }.reduce(0) { $0 + $1.bytes } }
+        check(held() == 0, "a file still in its folder is not deleted")
+        try? FileManager.default.removeItem(atPath: home + "/held")
+        check(held() >= 30_000_000, "a deleted file still open: \(held())")
+        let own = LibProc.path(of: getpid())
+        check((TemporaryScanner.deletedFileHolders().first { $0.path == own }?.bytes ?? 0) >= 30_000_000, "its program is named")
+        try? handle?.close()
+        check(held() == 0, "closed, its space is back")
     }
 
     static func bubbles() {
@@ -1300,6 +1454,8 @@ struct MacDustChecks {
             ".claude/projects/-Users-x/memory/a.md", ".claude/projects/-Users-x/s.jsonl", ".claude/settings.json",
             // Scripts written by hand in a folder named `build`, in a project Git does not follow.
             "Developer/tool/build/release.sh",
+            // App Store pictures and films beside the builds scripts make, and in a DerivedData folder.
+            "Developer/game/Builds/store/iphone_1.jpg", "Developer/game/Builds/DerivedData-Old/ipa/Game.bin", "Developer/multi/build/store/iphone_1.jpg",
             // Extensions' scripts, logins, offline music.
             "Library/Application Support/Slack/Service Worker/ScriptCache/a", "Library/Application Support/Slack/Cookies",
             "Library/Application Support/Spotify/PersistentCache/Storage/a",
@@ -1310,12 +1466,16 @@ struct MacDustChecks {
             ".volta/tools/inventory/node/node-v20.1.0-npm",
         ]
         for trap in traps { write(home + "/" + trap, bytes: 1_200_000) }
+        write(home + "/Developer/game/ProjectSettings/ProjectVersion.txt")
+        for folder in ["game/Builds/DerivedData-iOS", "game/Builds/DerivedData-Old", "multi/build/sim"] { derivedData(home + "/Developer/" + folder) }
+        write(home + "/Developer/multi/Package.swift")
         let caches = ["Library/Caches/JetBrains/IntelliJIdea2025.1/index/a", "Library/Caches/Google/AndroidStudio2024.2/index/a",
                       "Library/Caches/deno/npm/registry/a", "Library/Caches/deno/dep_analysis_cache_v2",
                       ".android/avd/Pixel.avd/snapshots/default_boot/ram.bin", ".claude/cache/a", ".claude/shell-snapshots/snapshot-old.sh",
                       "Library/Application Support/Slack/Cache/a", "Developer/app/build/XCBuildData/a", "Developer/app/.build/a",
                       "Library/Caches/com.example.thing/org.sparkle-project.Sparkle/Installation/a", "Library/Caches/com.example.other.ShipIt/update/a",
-                      ".volta/tools/inventory/node/node-v20.1.0-darwin-arm64.tar.gz"]
+                      ".volta/tools/inventory/node/node-v20.1.0-darwin-arm64.tar.gz",
+                      "Developer/game/Builds/DerivedData-iOS/Build/Products/a", "Developer/multi/build/sim/Build/Products/a"]
         for cache in caches { write(home + "/" + cache, bytes: 1_200_000) }
         write(home + "/Library/Caches/com.example.fresh.ShipIt/update/a", bytes: 1_200_000)
         for path in [".claude/shell-snapshots/snapshot-old.sh", "Library/Caches/com.example.thing/org.sparkle-project.Sparkle/Installation/a",
@@ -1350,7 +1510,7 @@ struct MacDustChecks {
         check(missed.isEmpty, "caches still offered as Safe: \(missed)")
         check(!taken("Library/Caches/com.example.fresh.ShipIt/update/a"), "an update that just arrived stays")
         let tool = items.first { $0.id == "project:\(home)/Developer/tool/build" }
-        check(tool?.safety == .review, "a build folder nothing proves generated is not Safe: \(String(describing: tool?.safety))")
+        check(tool?.safety == .review && tool.map(goesToTrash) == true, "a build folder nothing proves generated: Check, to the Trash")
         // Every Safe path passes the guard as well: nothing Safe is refused at cleanup.
         let refused = items.filter(\.isSafeToClean).flatMap { item -> [String] in
             guard case .remove(let paths) = item.action else { return [] }
@@ -1360,7 +1520,7 @@ struct MacDustChecks {
         check(PackageCacheScanner.isDenoCache("npm") && PackageCacheScanner.isDenoCache("node_analysis_cache_v2-wal")
               && !PackageCacheScanner.isDenoCache("location_data") && !PackageCacheScanner.isDenoCache("latest.txt"), "Deno's cache names")
 
-        // Git's word settles it: an ignored `build` is Safe, one it does not ignore is not.
+        // Git's word proves nothing: people keep pictures and films in an ignored `build` too.
         if let git = ToolLocator.usableGit() {
             let repo = home + "/Work/lib"
             write(repo + "/Package.swift")
@@ -1369,8 +1529,174 @@ struct MacDustChecks {
             let before = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Work"])).items.first?.safety
             try? "build/\n".write(toFile: repo + "/.gitignore", atomically: true, encoding: .utf8)
             let after = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Work"])).items.first?.safety
-            check(before == .review && after == .safe, "Git-ignored build folders are Safe: \(String(describing: before)), \(String(describing: after))")
+            write(repo + "/build/XCBuildData/a")
+            let proven = await ProjectArtifactScanner().scan(ScanContext(home: home, projectRoots: [home + "/Work"])).items.first?.safety
+            check(before == .review && after == .review && proven == .safe,
+                  "only a build tool's mark makes a build folder Safe: \([before, after, proven].map { String(describing: $0) })")
         }
+    }
+
+    static func goesToTrash(_ item: Item) -> Bool { if case .trash = item.action { true } else { false } }
+
+    // MARK: Builds known by what they hold
+
+    /// What `xcodebuild -derivedDataPath <path>` leaves.
+    static func derivedData(_ path: String, workspace: String = "/w/Unity-iPhone.xcodeproj") {
+        write(path + "/Build/Intermediates.noindex/a.o", bytes: 1_200_000)
+        write(path + "/Logs/a.xcactivitylog")
+        (["WorkspacePath": workspace, "LastAccessedDate": Date()] as NSDictionary).write(toFile: path + "/info.plist", atomically: true)
+    }
+
+    static func unityExport(_ path: String) {
+        for folder in ["Unity-iPhone.xcodeproj", "Classes", "Data", "Libraries", "UnityFramework"] { write(path + "/\(folder)/a", bytes: 1_200_000) }
+    }
+
+    static func buildSignatures() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let dev = home + "/Developer", game = dev + "/game", builds = game + "/Builds"
+        write(game + "/ProjectSettings/ProjectVersion.txt")
+        mkdir(game + "/Assets")
+        derivedData(builds + "/DerivedData-iOS")
+        derivedData(builds + "/anything")
+        unityExport(builds + "/iOS")
+        write(builds + "/store/iphone_1.jpg", bytes: 1_200_000)
+        write(builds + "/iOS_BackUpThisFolder_ButDontShipItWithYourGame/a", bytes: 1_200_000)
+        // Something of the user's beside Xcode's files, no info.plist, a plist that is not Xcode's.
+        derivedData(builds + "/dd-shots")
+        write(builds + "/dd-shots/screenshots/a.png", bytes: 1_200_000)
+        write(builds + "/no-plist/Build/Intermediates.noindex/a", bytes: 1_200_000)
+        derivedData(builds + "/other-plist")
+        (["Name": "x"] as NSDictionary).write(toFile: builds + "/other-plist/info.plist", atomically: true)
+        // `xcodebuild -derivedDataPath .` in a project: never the project itself.
+        derivedData(dev + "/here")
+        write(dev + "/here/App.xcodeproj/project.pbxproj")
+        write(dev + "/here/Sources/main.swift", bytes: 1_200_000)
+        // Unity's Xcode project without its Unity project: all its owner has.
+        unityExport(dev + "/handed-over")
+        // A `build` made of DerivedData folders only, one with archives, one with other files beside them.
+        for project in ["app", "shipped", "mixed"] { write(dev + "/\(project)/project.yml") }
+        derivedData(dev + "/app/build/sim")
+        derivedData(dev + "/app/build/device")
+        write(dev + "/app/build/device.log")
+        derivedData(dev + "/shipped/build/dd")
+        write(dev + "/shipped/build/dd/Build/Products/App.ipa")
+        derivedData(dev + "/mixed/build/dd")
+        write(dev + "/mixed/build/films/trailer.mov", bytes: 1_200_000)
+        let context = ScanContext(home: home, projectRoots: [dev])
+        let items = await ProjectArtifactScanner().scan(context).items
+        func item(_ path: String) -> Item? { items.first { $0.id == "project:\(dev)/\(path)" } }
+        let ids = items.map { String($0.id.dropFirst("project:\(dev)/".count)) }.sorted()
+        check(ids == ["app/build", "game/Builds/DerivedData-iOS", "game/Builds/anything", "game/Builds/iOS", "mixed/build/dd", "shipped/build"],
+              "builds known by what they hold, nothing beside them: \(ids)")
+        for path in ["app/build", "game/Builds/DerivedData-iOS", "game/Builds/anything", "mixed/build/dd"] {
+            check(item(path)?.safety == .safe && item(path).map(goesToTrash) == false, "\(path) is Safe")
+        }
+        check(item("shipped/build")?.safety == .caution && item("shipped/build").map(goesToTrash) == true, "a DerivedData folder holding an .ipa: Caution, to the Trash")
+        check(item("game/Builds/iOS")?.safety == .review && item("game/Builds/iOS").map(goesToTrash) == true, "Unity's Xcode project: Check, to the Trash")
+        check(item("game/Builds/iOS")?.blockedBy?.processNames == ["Unity"] && item("game/Builds/anything")?.blockedBy?.processNames == ["xcodebuild"],
+              "Unity and xcodebuild block what they write")
+        check(item("game/Builds/anything")?.group == "game" && item("game/Builds/anything")?.title == "Builds/anything", "named after its project, without Git too")
+        if let derived = item("game/Builds/anything") {
+            check(derived.markers == [builds + "/anything/info.plist"], "its info.plist is checked again")
+            let outcome = await Cleaner.clean(derived, home: home)
+            check(outcome.ok && !DiskUsage.exists(builds + "/anything") && DiskUsage.exists(builds + "/store/iphone_1.jpg"), "deleted alone: \(outcome.message)")
+        }
+        if let derived = item("game/Builds/DerivedData-iOS") {
+            try? FileManager.default.removeItem(atPath: builds + "/DerivedData-iOS/info.plist")
+            let outcome = await Cleaner.clean(derived, home: home)
+            check(!outcome.ok && DiskUsage.exists(builds + "/DerivedData-iOS"), "no info.plist any more: refused")
+        }
+        // Tracked by Git: never offered.
+        if let git = ToolLocator.usableGit() {
+            _ = await Shell.run(git, ["init", "-q", dev + "/mixed"])
+            _ = await Shell.run(git, ["-C", dev + "/mixed", "add", "-f", "build/dd/info.plist"])
+            let tracked = await ProjectArtifactScanner().scan(context).items.first { $0.id == "project:\(dev)/mixed/build/dd" }
+            check(tracked != nil && tracked?.action.isActionable == false, "a DerivedData folder Git tracks files in stays")
+        }
+    }
+
+    // MARK: Claude Code's background tasks
+
+    static func finishedJobs() async {
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let jobs = home + "/.claude/jobs"
+        let now = Date()
+        func job(_ id: String, state: String, days: Double, tmpDays: Double? = nil, extra: String = "") {
+            write(jobs + "/\(id)/tmp/clone/a", bytes: 1_200_000)
+            write(jobs + "/\(id)/timeline.jsonl")
+            try? #"{"state":"\#(state)","name":"Task \#(id)"\#(extra)}"#.write(toFile: jobs + "/\(id)/state.json", atomically: true, encoding: .utf8)
+            for (path, age) in [("tmp/clone/a", tmpDays ?? days), ("tmp/clone", tmpDays ?? days), ("tmp", tmpDays ?? days), ("state.json", days)] {
+                try? FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-age * 86_400)], ofItemAtPath: jobs + "/\(id)/" + path)
+            }
+        }
+        job("done1", state: "done", days: 20, extra: #","inFlight":{"tasks":0,"queued":0}"#)
+        job("fail1", state: "failed", days: 9)
+        job("work1", state: "working", days: 20)
+        job("new01", state: "someday", days: 20)
+        job("fresh", state: "done", days: 2)
+        job("busy1", state: "done", days: 20, extra: #","inFlight":{"tasks":1,"queued":0}"#)
+        job("used1", state: "done", days: 20, tmpDays: 1)
+        job("pin01", state: "done", days: 20)
+        // Talked to again two days ago, its files untouched.
+        job("talk1", state: "done", days: 2, tmpDays: 20)
+        try? #"["pin01"]"#.write(toFile: jobs + "/pins.json", atomically: true, encoding: .utf8)
+        let found = AIToolsScanner.finishedJobs(jobs, now: now)
+        check(found.map(\.name) == ["Task done1", "Task fail1"], "ended a week ago, untouched, not pinned: \(found.map(\.name))")
+        let items = await AIToolsScanner().scan(ScanContext(home: home, now: now)).items
+        let offered = items.filter { $0.id.hasPrefix("ai.claude.job:") }
+        check(offered.count == 2 && offered.allSatisfy { $0.safety == .caution && goesToTrash($0) && $0.finderPaths.allSatisfy { $0.hasSuffix("/tmp") } },
+              "only their working files, to the Trash: \(offered.map(\.finderPaths))")
+        guard let item = offered.first(where: { $0.title == "Task done1" }) else { return }
+        check(Cleaner.refusal(jobs + "/done1/tmp", of: item, home: home) == nil, "an ended task's files may go")
+        // Resumed since the scan.
+        try? #"{"state":"working"}"#.write(toFile: jobs + "/done1/state.json", atomically: true, encoding: .utf8)
+        check(Cleaner.refusal(jobs + "/done1/tmp", of: item, home: home)?.contains("changed since the scan") == true, "a task resumed since keeps them")
+    }
+
+    // MARK: Folders Git does not keep
+
+    static func outsideGit() async {
+        guard let git = ToolLocator.usableGit() else { return }
+        let home = makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let repo = home + "/Developer/film"
+        write(repo + "/package.json")
+        write(repo + "/src/kept.bin", bytes: 3_000_000)
+        write(repo + "/Recordings/a.mov", bytes: 3_000_000)
+        write(repo + "/work/node_modules/a", bytes: 3_000_000)
+        write(repo + "/work/package.json")
+        write(repo + "/work/input/a.mov", bytes: 3_000_000)
+        write(repo + "/work/notes/a.txt")
+        write(repo + "/models/config.json")
+        write(repo + "/models/model.safetensors", bytes: 3_000_000)
+        write(repo + "/nested/.git/config")
+        write(repo + "/nested/big.bin", bytes: 3_000_000)
+        try? "Recordings/\nwork/\nmodels/\n".write(toFile: repo + "/.gitignore", atomically: true, encoding: .utf8)
+        _ = await Shell.run(git, ["init", "-q", repo])
+        _ = await Shell.run(git, ["-C", repo, "add", "src", "package.json", ".gitignore"])
+        let context = ScanContext(home: home, projectRoots: [home + "/Developer"], fullDiskAccess: true)
+        let walk = ProjectArtifactScanner().explore(home + "/Developer", context: context)
+        check(walk.repositories.sorted() == [repo, repo + "/nested"], "repositories met on the way: \(walk.repositories)")
+        let folders = await ProjectArtifactScanner.outsideGit([repo])
+        check(Set([repo + "/Recordings", repo + "/work", repo + "/models"]).isSubset(of: folders) && !folders.contains(repo + "/src"),
+              "ignored and unknown folders, not the ones Git keeps: \(folders)")
+        let listed = walk.found.map(\.path) + walk.repositories
+        let shown = folders.flatMap { LargeFilesScanner.unlisted($0, listed: listed, context: context, minimum: 2_000_000, minModel: 1_000_000) }.map(\.path)
+        check(shown == [repo + "/Recordings", repo + "/work/input"], "without dependencies, models and other repositories: \(shown)")
+
+        // A script beside films does not hide them, a real project does; in Downloads the script counts.
+        let films = home + "/Films"
+        write(films + "/cut.py")
+        write(films + "/proxy/r2.mp4", bytes: 3_000_000)
+        write(films + "/site/package.json")
+        write(films + "/site/big.bin", bytes: 3_000_000)
+        write(home + "/Films2/montage/cut.py")
+        write(home + "/Films2/montage/proxy/r2.mp4", bytes: 3_000_000)
+        let seen = [films, home + "/Films2"].flatMap { LargeFilesScanner.files(in: $0, minimum: 2_000_000, depth: 8, scriptsMakeProject: false) }.map(\.path)
+        check(seen == [films + "/proxy/r2.mp4", home + "/Films2/montage/proxy/r2.mp4"], "films beside a script are listed: \(seen)")
+        check(LargeFilesScanner.files(in: home + "/Films2", minimum: 2_000_000, depth: 8).isEmpty, "what a script may read is not offered in Downloads")
     }
 
     // MARK: Large files, duplicates, unused apps
@@ -1433,8 +1759,8 @@ struct MacDustChecks {
             check(DiskUsage.exists(proof), "the trap works on a plain Git command")
             try? FileManager.default.removeItem(atPath: proof)
             let artifact = [(path: hostile + "/node_modules", project: hostile)]
-            let tracked = await ProjectArtifactScanner.gitTracked(artifact), ignored = await ProjectArtifactScanner.gitIgnored(artifact)
-            check(tracked.isEmpty && ignored.isEmpty && !DiskUsage.exists(proof), "a scan runs no command of the project's")
+            let tracked = await ProjectArtifactScanner.gitTracked(artifact), outside = await ProjectArtifactScanner.outsideGit([hostile])
+            check(tracked.isEmpty && outside == [hostile + "/node_modules"] && !DiskUsage.exists(proof), "a scan runs no command of the project's: \(outside)")
 
             // A partial clone that lacks its .gitignore: Git would fetch it with the project's own ssh command.
             let partial = dev + "/partial"
@@ -1457,7 +1783,7 @@ struct MacDustChecks {
             try? FileManager.default.removeItem(atPath: proof)
             let lacking = [(path: partial + "/sub/node_modules", project: partial)]
             _ = await ProjectArtifactScanner.gitTracked(lacking)
-            _ = await ProjectArtifactScanner.gitIgnored(lacking)
+            _ = await ProjectArtifactScanner.outsideGit([partial])
             check(!DiskUsage.exists(proof), "a scan fetches nothing for a project")
         }
 
@@ -1569,6 +1895,28 @@ struct MacDustChecks {
               && ApplicationsScanner.isOffered(bundleID: "com.vendor.App"), "macOS's own apps are left out")
         let items = await ApplicationsScanner().scan(ScanContext()).items
         check(items.allSatisfy { $0.action == .none }, "apps are shown, never deleted")
+    }
+
+    static func reviewList() {
+        func item(_ id: String, _ category: CategoryID, _ size: Int64, _ safety: Safety, _ action: CleanAction? = nil) -> Item {
+            Item(id: id, category: category, title: id, detail: "", size: size, safety: safety, action: action ?? .remove(["/x/" + id]))
+        }
+        let items = [item("cache", .apps, 5, .safe), item("volume", .docker, 1, .caution), item("small", .projects, 1, .review),
+                     item("big", .projects, 9, .safe), item("archive", .xcode, 7, .caution), item("derived", .xcode, 2, .safe)]
+        let list = ReviewList(items)
+        check(list.caution.map(\.id) == ["archive", "volume"], "caution first, all pages together, largest first")
+        check(list.pages.map(\.category) == [.xcode, .projects, .apps], "then the pages, in the rail's order")
+        check(list.pages.map { $0.items.map(\.id) } == [["derived"], ["big", "small"], ["cache"]], "largest first in each page")
+        let listed = list.caution + list.pages.flatMap(\.items)
+        check(listed.count == items.count && Set(listed.map(\.id)) == Set(items.map(\.id)), "every item is listed once")
+        check(ReviewList([]).caution.isEmpty && ReviewList([]).pages.isEmpty, "nothing checked")
+
+        // What is checked on every page is reviewed together; an item a later scan only shows is left out.
+        let store = ScanStore()
+        store.states[.projects] = .init(report: ScanReport(items: [items[2], item("tracked", .projects, 4, .review, CleanAction.none)]))
+        store.states[.apps] = .init(report: ScanReport(items: [items[0]]))
+        store.selection = ["small", "cache", "tracked"]
+        check(Set(store.selectedItems.map(\.id)) == ["small", "cache"], "selection of every page, actionable only")
     }
 
     static func safeOnly() {
